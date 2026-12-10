@@ -327,12 +327,22 @@ html, body { max-width: 100%; } .app { min-width: 0; overflow-wrap: anywhere; }
 .confirm { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--tenebres); border-radius: 12px; padding: 12px; }
 /* Le Rituel en équipe */
 .rit { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.dw-full { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+.dw-full > * { flex: 0 0 auto; }
+.dw-full .hold { padding: 8px 12px; min-height: 0; }
+.dw-full .row2 { margin: 0; }
+.dw-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dw-top .kick { text-align: left; }
+.dw-top .btn { padding: 8px 14px; min-height: 40px; }
+.dw-left { font-family: var(--font-ui); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dw-left.hot { color: var(--lumiere); }
+.dw-wrap.dw-grow { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; }
+.dw-wrap.dw-grow canvas { border-radius: 10px; border: 2px solid var(--line); }
 .rit > .dw-wrap { width: auto; align-self: center; }
 .dw-wrap { border-radius: 12px; overflow: hidden; border: 2px solid var(--line); background: #fff; }
 .dw-wrap.off { opacity: .35; }
 .dw-canvas { display: block; width: 100%; touch-action: none; }
 .dw-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
-.dw-kick b.dw-left { font-size: 1.1rem; color: var(--text, #eee); font-variant-numeric: tabular-nums; }
 .dw-tools.cols { flex-wrap: nowrap; gap: 6px; }
 .dw-col { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: var(--c); border: 2px solid var(--line); padding: 0; }
 .dw-col.on { box-shadow: 0 0 0 3px var(--lumiere); }
@@ -5045,32 +5055,42 @@ function dwState() { if (!ui.dw) ui.dw = { s: [], col: DW_COLS[0], w: 6, er: fal
 function ritDessinView(r, c, head) {
   const [pts, th, idee] = DESSIN[c.w]; const rt = ui.rt || {}; const T = r.turn;
   const stars = `<span class="dw-pts">${pts} points</span>`;
+  const timer = rt.run ? `<b class="dw-left" id="rit-left">${rt.left}</b>` : "";
   if (c.ph === "draw") {
-    const d = dwState(); const on = rt.run || rt.paused;
-    return `${on ? `<p class="kick dw-kick">🎨 ${esc(name(c.who))} dessine · ${stars}${rt.run ? ` · <b class="dw-left" id="rit-left">${rt.left}</b> s` : ""}</p>` : `${head}<p class="kick">${esc(name(c.who))} dessine · ${esc(th)}</p>${stars}`}
-      ${holdHTML(on ? "Maintiens pour revoir le dessin à faire" : "Maintiens pour voir quoi dessiner (toi seul)", esc(idee))}
-      ${on ? "" : `<p class="qs small">Pas de lettres ni de chiffres. Ton équipe ne regarde pas l'écran pendant que tu dessines.</p><button class="btn primary block big" data-act="rit-dw-go">✏️ Lancer les 2 minutes</button>`}
-      ${on ? `<div class="dw-wrap${rt.run ? "" : " off"}"><canvas id="dw-canvas" class="dw-canvas"></canvas></div>` : ""}
-      ${on ? `<div class="dw-tools cols">${DW_COLS.map(k => `<button class="dw-col${!d.er && d.col === k ? " on" : ""}" data-act="rit-dw-col" data-c="${k}" style="--c:${k}" aria-label="Couleur"></button>`).join("")}</div>
+    const d = dwState();
+    if (rt.run) return `<div class="dw-full">
+      <div class="dw-top"><span class="kick">${esc(name(c.who))} · ${stars}</span>${timer}<button class="btn primary" data-act="rit-dw-done">J'ai fini</button></div>
+      ${holdHTML("Maintiens pour revoir le dessin à faire", esc(idee))}
+      <div class="dw-wrap dw-grow"><canvas id="dw-canvas" class="dw-canvas"></canvas></div>
+      <div class="dw-tools cols">${DW_COLS.map(k => `<button class="dw-col${!d.er && d.col === k ? " on" : ""}" data-act="rit-dw-col" data-c="${k}" style="--c:${k}" aria-label="Couleur"></button>`).join("")}</div>
       <div class="dw-tools">${[3, 6, 14].map(w => `<button class="dw-sz${d.w === w ? " on" : ""}" data-act="rit-dw-size" data-w="${w}" aria-label="Épaisseur ${w}"><i style="width:${w + 4}px;height:${w + 4}px"></i></button>`).join("")}
         <button class="dw-sz dw-er${d.er ? " on" : ""}" data-act="rit-dw-er" aria-label="Gomme">🧽</button><button class="dw-sz" data-act="rit-dw-undo" aria-label="Annuler le dernier trait">↩️</button><button class="dw-sz" data-act="rit-dw-clear" aria-label="Tout effacer">🗑️</button></div>
-      <button class="btn primary block" data-act="rit-dw-done">J'ai fini, on devine</button>` : ""}`;
+    </div>`;
+    if (rt.paused) return `${head}<p class="kick">${esc(name(c.who))} dessine · ${stars}</p><div class="dw-wrap off"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>`;
+    return `${head}<p class="kick">${esc(name(c.who))} dessine · ${esc(th)}</p>${stars}
+      ${holdHTML("Maintiens pour voir quoi dessiner (toi seul)", esc(idee))}
+      <p class="qs small">Pas de lettres ni de chiffres. Ton équipe ne regarde pas l'écran pendant que tu dessines. Le dessin passe en plein écran.</p>
+      <button class="btn primary block big" data-act="rit-dw-go">✏️ Lancer les 2 minutes</button>`;
   }
   if (c.ph === "guess") {
-    return `${head}<p class="kick">${tTag(r, T)} devine · ${esc(th)}</p>${stars}
-      <div class="pass">📱 Montre le dessin à ton équipe</div>
-      <div class="dw-wrap"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>
-      ${rt.run ? `<div class="left" id="rit-left">${rt.left}</div>` : rt.over ? `<div class="left over">Temps !</div>` : rt.paused ? "" : `<button class="btn primary block big" data-act="rit-dw-guess">⏱️ Lancer les 45 s</button>`}
+    if (rt.paused) return `${head}<div class="dw-wrap"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>`;
+    return `<div class="dw-full">
+      <div class="dw-top"><span class="kick">${tTag(r, T)} devine · ${stars}</span>${timer}${rt.over ? `<b class="dw-left hot">Temps !</b>` : ""}</div>
+      <div class="dw-wrap dw-grow"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>
+      ${rt.run || rt.over ? "" : `<button class="btn primary block" data-act="rit-dw-guess">⏱️ Lancer les 45 s</button>`}
       ${holdHTML("Maintiens pour voir la réponse (le dessinateur seulement)", esc(idee))}
-      <div class="row2"><button class="btn ok" data-act="rit-dw-ok">✅ Trouvé<small>+${pts}</small></button><button class="btn ko" data-act="rit-dw-ko">❌ Pas trouvé</button></div>`;
+      <div class="row2"><button class="btn ok" data-act="rit-dw-ok">✅ Trouvé<small>+${pts}</small></button><button class="btn ko" data-act="rit-dw-ko">❌ Pas trouvé</button></div>
+    </div>`;
   }
   const half = fp(pts / 2);
-  return `${head}<p class="kick">Une seule réponse pour voler ${half} point${pts / 2 > 1 ? "s" : ""}</p>
-    <div class="dw-wrap"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>
-    <p class="qs">${c.order.length > 1 ? `Dans l'ordre : ${c.order.map(i => tTag(r, i)).join(" puis ")}. La première qui trouve prend les points.` : `${tTag(r, c.order[0])} propose une seule réponse.`}</p>
+  return `<div class="dw-full">
+    <div class="dw-top"><span class="kick">Une seule réponse pour voler ${half} point${pts / 2 > 1 ? "s" : ""}</span></div>
+    <div class="dw-wrap dw-grow"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>
+    <p class="qs small">${c.order.length > 1 ? `Dans l'ordre : ${c.order.map(i => tTag(r, i)).join(" puis ")}. La première qui trouve prend les points.` : `${tTag(r, c.order[0])} propose une seule réponse.`}</p>
     ${holdHTML("Maintiens pour voir la réponse", esc(idee))}
     <div class="row2">${c.order.map(i => `<button class="btn ok" data-act="rit-dw-steal" data-t="${i}">✅ ${esc(tName(r, i))}<small>+${half}</small></button>`).join("")}</div>
-    <button class="btn ko block" data-act="rit-dw-steal" data-t="-1">❌ Personne n'a trouvé</button>`;
+    <button class="btn ko block" data-act="rit-dw-steal" data-t="-1">❌ Personne n'a trouvé</button>
+  </div>`;
 }
 function dwStart() {
   ritCount(DW_DRAW, () => { const p0 = state.parties[ui.partieId]; if (!p0 || !p0.rit || !p0.rit.cur || p0.rit.cur.t !== "dessin") return; const p = clone(p0); p.rit.cur.ph = "guess"; ui.rt = null; ritSave(p); });
@@ -5086,20 +5106,24 @@ function dwPaint() {
     g.beginPath(); g.moveTo(pts[0][0] * k, pts[0][1] * k); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * k, pts[i][1] * k); g.stroke();
   });
 }
-// après chaque rendu : on redimensionne la zone, on redessine les traits, et on branche le doigt si on est en train de dessiner
+// après chaque rendu : la zone prend toute la place libre ; ses proportions (hauteur / largeur) sont fixées au premier affichage,
+// pour que l'équipe voie le dessin exactement comme il a été fait. Repère : 1000 de large.
 function dwMount() {
-  const cv = document.getElementById("dw-canvas"); if (!cv) return;
-  const full = cv.closest(".rit").getBoundingClientRect().width; const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const side = Math.round(Math.max(240, Math.min(full, window.innerHeight - 390))); // carré, assez petit pour laisser voir les outils
-  cv.width = Math.round(side * dpr); cv.height = Math.round(side * dpr); // repère : 1000 × 1000 sur tous les écrans
-  cv.style.width = side + "px"; cv.style.height = side + "px";
+  const cv = document.getElementById("dw-canvas"); if (!cv) return; const d = dwState(); const wrap = cv.parentElement;
+  const grow = wrap.classList.contains("dw-grow"); const dpr = Math.min(2, window.devicePixelRatio || 1);
+  let cw = wrap.getBoundingClientRect().width || cv.closest(".rit, .dw-full").getBoundingClientRect().width;
+  let ch = grow ? wrap.getBoundingClientRect().height : cw * (d.ar || 1);
+  if (!d.ar) d.ar = Math.max(0.8, Math.min(1.8, ch / cw));
+  const w = Math.max(160, Math.min(cw, ch / d.ar)), h = w * d.ar;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.width = Math.round(w) + "px"; cv.style.height = Math.round(h) + "px";
   dwPaint();
-  if (cv.classList.contains("ro") || cv.parentElement.classList.contains("off")) return;
+  if (cv.classList.contains("ro") || wrap.classList.contains("off")) return;
   let cur = null;
   const at = e => { const b = cv.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 1000), Math.round((e.clientY - b.top) / b.width * 1000)]; };
   cv.addEventListener("pointerdown", e => {
     if (!(ui.rt && ui.rt.run)) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-    const d = dwState(); cur = { c: d.er ? "#ffffff" : d.col, w: d.er ? Math.max(14, d.w * 2) : d.w, p: [at(e)] }; d.s.push(cur); dwPaint();
+    cur = { c: d.er ? "#ffffff" : d.col, w: d.er ? Math.max(14, d.w * 2) : d.w, p: [at(e)] }; d.s.push(cur); dwPaint();
   });
   cv.addEventListener("pointermove", e => { if (!cur) return; e.preventDefault(); const q = at(e), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 3) return; cur.p.push(q); dwPaint(); });
   ["pointerup", "pointercancel"].forEach(ev => cv.addEventListener(ev, () => { cur = null; }));
