@@ -4853,7 +4853,7 @@ function ritCardView(p) {
     return `${head}<p class="rit-d">${esc(C.d)}</p>${ritCursedHTML(r)}
       <p class="muted small center">Joue : ${tTag(r, T)}${c.t === "pfc" ? ` · Contre : ${tTag(r, R)}` : !C.sp && c.t !== "ench" && c.t !== "mdp" ? ` · Lit et arbitre : ${tTag(r, R)}` : ""}</p>
       ${to ? `<div class="pass">📱 Passe le téléphone à ${to}</div>` : ""}
-      <button class="btn primary block big" data-act="rit-play">C'est parti</button>`;
+      <button class="btn primary block big" data-act="rit-play">${c.t === "dessin" ? "✏️ C'est parti : 2 minutes pour dessiner" : "C'est parti"}</button>`;
   }
   const U = ui.ri || {};
   switch (c.t) {
@@ -5069,7 +5069,7 @@ function ritDessinView(r, c, head) {
     if (rt.paused) return `${head}<p class="kick">${esc(name(c.who))} dessine · ${stars}</p><div class="dw-wrap off"><canvas id="dw-canvas" class="dw-canvas ro"></canvas></div>`;
     return `${head}<p class="kick">${esc(name(c.who))} dessine · ${esc(th)}</p>${stars}
       ${holdHTML("Maintiens pour voir quoi dessiner (toi seul)", esc(idee))}
-      <p class="qs small">Pas de lettres ni de chiffres. Ton équipe ne regarde pas l'écran pendant que tu dessines. Le dessin passe en plein écran.</p>
+      <p class="qs small">Pas de lettres ni de chiffres. Ton équipe ne regarde pas l'écran pendant que tu dessines.</p>
       <button class="btn primary block big" data-act="rit-dw-go">✏️ Lancer les 2 minutes</button>`;
   }
   if (c.ph === "guess") {
@@ -5218,7 +5218,9 @@ function ritAction(act, el) {
     case "rit-go": r.phase = "board"; r.manche = 1; r.deck = ritDeck(1, r.teams.length); r.scores = r.teams.map(() => 0); r.turn = Math.floor(Math.random() * r.teams.length); play("win7"); break;
     case "rit-flip": { const i = +el.dataset.i; if (r.deck[i].by != null) return; r.deck[i].by = T; r.cur = ritOpen(r, i); r.phase = "card"; ui.ri = {}; ui.rt = null; play("tick"); break; }
     case "rit-play": {
-      c.step = c.t === "qod" || c.t === "mdp" ? "bet" : c.t === "duel" ? "champ" : c.t === "ench" ? "bid" : "play"; ui.ri = {}; ui.rt = null; break;
+      c.step = c.t === "qod" || c.t === "mdp" ? "bet" : c.t === "duel" ? "champ" : c.t === "ench" ? "bid" : "play"; ui.ri = {}; ui.rt = null;
+      if (c.t === "dessin") { ui.dw = null; ritSave(p); dwStart(); return; } // le dessin démarre tout de suite, en plein écran
+      break;
     }
     case "rit-bet": { const max = c.t === "qod" ? 5 : c.t === "ench" ? 99 : 15; c.bet = Math.min(max, Math.max(1, c.bet + +el.dataset.d)); break; }
     case "rit-bet-ok": c.step = "play"; break;
