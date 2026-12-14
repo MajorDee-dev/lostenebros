@@ -3164,6 +3164,24 @@ const pfColl = () => FB_FS.collection("groupes").doc(PF_BASE).collection("soiree
 // qui s'est reconnu au QR de fin : le téléphone qui a compté apprend son profil
 const pfLiens = () => FB_FS.collection("groupes").doc(PF_BASE).collection("liens");
 function pfHash(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return String(h >>> 0); }
+/* Économiser les lectures (2026-12) : Firebase gratuit = 50 000 lectures par jour pour tout le monde.
+   Chaque soirée en ligne porte « ts », l'heure du serveur à sa dernière publication. On ne relit que les soirées publiées
+   depuis la dernière fois (index Firestore « g + ts » ; sans index, on relit tout comme avant), et tout une fois par jour par sécurité. */
+const PF_JOUR = 864e5;
+let pfIdxKo = false;
+async function pfQuery(gids, st) {
+  st = st || {}; let q = gids.length === 1 ? pfColl().where("g", "array-contains", gids[0]) : pfColl().where("g", "array-contains-any", gids);
+  let full = !st.mx || !st.f || Date.now() - st.f > PF_JOUR || pfIdxKo, snap = null;
+  if (!full) {
+    try { snap = await q.where("ts", ">", firebase.firestore.Timestamp.fromMillis(st.mx - 10 * 60e3)).get(); }
+    catch (e) { pfIdxKo = true; full = true; console.warn("Firestore index g + ts :", e && e.message); } // index pas encore créé dans la console Firebase
+  }
+  if (full) snap = await q.get();
+  let mx = st.mx || 0;
+  snap.docs.forEach(d => { const ts = d.data().ts; if (ts && ts.toMillis) mx = Math.max(mx, ts.toMillis()); });
+  return { docs: snap.docs, st: { mx: mx || 1, f: full ? Date.now() : st.f } };
+}
+const PF_VU_TS = LS + "-vu-ts"; // {gid: {mx, f}} : où en est la récupération de mes soirées
 function pfPubMap() { try { return JSON.parse(localStorage.getItem(PF_PUB) || "{}"); } catch (e) { return {}; } }
 /* profils effacés en ligne : une pierre tombale profils/<gid> = {deleted: true}. Ce téléphone ne republie plus ces identifiants
    (même s'il les garde sur un joueur) et ne les reprend pas d'une soirée récupérée. */
@@ -3193,7 +3211,7 @@ async function pfPublish() {
     if (!g.length && !pub[d.i]) continue;
     const j = JSON.stringify(d), h = pfHash(j);
     if (pub[d.i] === h) continue;
-    await pfColl().doc(d.i).set({ j, g, t: Date.now() });
+    await pfColl().doc(d.i).set({ j, g, t: Date.now(), ts: firebase.firestore.FieldValue.serverTimestamp() });
     pub[d.i] = h; n++;
   }
   if (n) try { localStorage.setItem(PF_PUB, JSON.stringify(pub)); } catch (e) {}
@@ -3207,8 +3225,9 @@ function pfDrop(sid) {
 const PF_DEBUT = "2026-10-23T12:00:00.000Z";
 async function pfFetch() {
   const o = pxOwner(); if (!o) return; const g = state.players[o.pid].gid; if (!g) return;
-  const snap = await pfColl().where("g", "array-contains", g).get(); const seen = new Set();
-  for (const doc of snap.docs) {
+  let vu = {}; try { vu = JSON.parse(localStorage.getItem(PF_VU_TS) || "{}") || {}; } catch (e) {}
+  const r = await pfQuery([g], vu[g]); const seen = new Set();
+  for (const doc of r.docs) {
     const v = doc.data(); let d; try { d = JSON.parse(v.j); } catch (e) { continue; }
     if (String(d.d || "") < PF_DEBUT) continue;
     const loc = Object.values(state.soirees).find(s => s.id === d.i || s.src === d.i);
@@ -3220,6 +3239,7 @@ async function pfFetch() {
     const me = d.P.findIndex(x => x[1] === g);
     pxImport(d, me < 0 ? null : me, { silent: true, pubT: v.t });
   }
+  vu = { [g]: r.st }; try { localStorage.setItem(PF_VU_TS, JSON.stringify(vu)); } catch (e) {}
 }
 // côté joueur qui scanne le QR de fin et choisit son nom
 function pfLink(sid, idx) {
@@ -3240,14 +3260,17 @@ async function pfLearn() {
     });
   }
 }
+// Quand : à l'ouverture, en revenant sur l'appli (au plus toutes les 2 min), à la fin d'une soirée, et toutes les 10 min.
+// Les liens du QR de fin et les cercles : au plus toutes les 30 min.
+let pfLastSync = 0, pfLastLearn = 0;
 async function pfSync(learn) {
-  if (pfBusy || !FB_FS) return; pfBusy = true;
-  try { if (learn) await pfLearn(); await pfPublish(); await pfFetch(); await pfResume(); if (learn) await pfCerclesFetch(); } catch (e) {} finally { pfBusy = false; }
+  if (pfBusy || !FB_FS) return; pfBusy = true; pfLastSync = Date.now();
+  if (learn && Date.now() - pfLastLearn < 30 * 60e3) learn = 0;
+  try { if (learn) { pfLastLearn = Date.now(); await pfLearn(); } await pfPublish(); await pfFetch(); await pfResume(); if (learn) await pfCerclesFetch(); } catch (e) {} finally { pfBusy = false; }
 }
 setTimeout(() => pfSync(1), 4000);
-let pfTick = 0;
-setInterval(() => pfSync(++pfTick % 5 === 0), 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) pfSync(1); });
+setInterval(() => pfSync(1), 10 * 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - pfLastSync > 2 * 60e3) pfSync(1); });
 
 /* ---------- Cercles : des amis qui se comparent, chacun avec toutes ses soirées ---------- */
 // Chaque profil publie un résumé de ses stats ; un cercle ne lit que les résumés de ses membres.
@@ -3271,7 +3294,10 @@ async function pfCerclesFetch() {
   const me = pfMoi(); if (!me) return;
   const snap = await FB_FS.collection("groupes").doc(PF_BASE).collection("cercles").where("m." + me.gid, ">", 0).get();
   const l = snap.docs.map(d => ({ id: d.id, n: d.data().n }));
-  pfAmisFetch(snap.docs).catch(() => {});
+  // les prénoms des membres : relus seulement si les cercles ont changé, ou toutes les 6 h
+  const sig = pfHash(snap.docs.map(d => d.id + ":" + Object.keys(d.data().m || {}).sort().join(",")).sort().join("|"));
+  let am = {}; try { am = JSON.parse(localStorage.getItem(PF_AMIS + "-vu") || "{}") || {}; } catch (e) {}
+  if (am.s !== sig || Date.now() - (am.t || 0) > 6 * 3600e3) pfAmisFetch(snap.docs).then(() => { try { localStorage.setItem(PF_AMIS + "-vu", JSON.stringify({ s: sig, t: Date.now() })); } catch (e) {} }).catch(() => {});
   if (JSON.stringify(l.map(c => c.id).sort()) !== JSON.stringify(pfMine().map(c => c.id).sort())) { pfSaveMine(l); render(); }
 }
 function pfWaitDb() { return new Promise(ok => { let n = 0; const t = setInterval(() => { if (FB_FS || ++n > 60) { clearInterval(t); ok(!!FB_FS); } }, 250); }); }
@@ -3435,9 +3461,32 @@ async function pfAmisFetch(docs) {
   out.sort((a, b) => a.n.localeCompare(b.n));
   const old = localStorage.getItem(PF_AMIS) || "[]", nw = JSON.stringify(out);
   if (old !== nw) { try { localStorage.setItem(PF_AMIS, nw); } catch (e) {} render(); }
+  // les joueurs des soirées des 30 derniers jours qui sont en fait un membre de mes cercles : reliés, et leurs soirées republiées
+  const lim = new Date(Date.now() - 30 * 864e5).toISOString(), ids = new Set();
+  Object.values(state.soirees).forEach(s => { if (s.closed && !s.imported && String(s.date || "") >= lim) (s.playerIds || []).forEach(id => ids.add(id)); });
+  const avant = [...ids].filter(id => (state.players[id] || {}).gid).length;
+  pfAutoLink([...ids]);
+  if ([...ids].filter(id => (state.players[id] || {}).gid).length > avant) { const go = () => pfBusy ? setTimeout(go, 3000) : pfSync(); setTimeout(go, 3000); }
+}
+/* Relier tout seul (2026-12) : un joueur du téléphone sans profil, qui porte le même prénom qu'UN SEUL membre de mes cercles,
+   est ce membre. Il garde sa puce habituelle (avec le nom du cercle) et il est relié à son profil au lancement ou à la fin
+   de la soirée, pour que la soirée compte pour lui dans le cercle. Deux membres au même prénom : rien d'automatique,
+   on choisit la bonne puce « De tes cercles ». */
+function pfMatch(pl) {
+  if (!pl || pl.gid) return null;
+  const k = pxNorm(pl.name); if (!k) return null;
+  const m = pfAmis().filter(a => pxNorm(a.n) === k && !pfIsDead(a.g)); if (m.length !== 1) return null;
+  const list = Object.values(state.players);
+  if (list.some(p => p.gid === m[0].g)) return null;                                   // déjà relié à un autre joueur
+  if (list.filter(p => !p.gid && !p.hidden && pxNorm(p.name) === k).length > 1) return null; // deux joueurs de ce nom ici
+  return m[0];
+}
+function pfAutoLink(ids) {
+  (ids || []).forEach(id => { const pl = state.players[id]; const a = pfMatch(pl); if (a) put("players", id, Object.assign({}, pl, { gid: a.g })); });
 }
 function pfAmisHTML(sel) {
   const known = new Set(Object.values(state.players).filter(p => p.gid && !p.hidden).map(p => p.gid));
+  Object.values(state.players).filter(p => !p.hidden).forEach(p => { const a = pfMatch(p); if (a) known.add(a.g); }); // déjà sur sa puce
   const l = pfAmis().filter(a => !known.has(a.g) && !pfIsDead(a.g));
   if (!l.length) return "";
   return `<p class="muted small">De tes cercles</p><div class="row">${l.map(a => `<button class="chip" data-act="px-ami" data-g="${esc(a.g)}">${esc(a.n)} <small class="muted">· ${esc(a.c)}</small></button>`).join("")}</div>`;
@@ -3459,13 +3508,28 @@ function pfAmiPick(g) {
 /* ---------- Classement d'un cercle calculé à partir des soirées en ligne (2026-10-23) ----------
    Une soirée finie n'importe où, avec un membre relié à son profil, compte tout de suite pour lui,
    même s'il n'ouvre pas son appli. Les stats sont recalculées ici avec les mêmes règles que l'appli. */
+// les soirées déjà lues restent sur le téléphone : à la prochaine ouverture du cercle, on ne lit que les nouvelles
+const PF_CACHE = LS + "-soirees-en-ligne"; // {d: {id: {j, g}}, k: {groupe de membres: {mx, f}}}
+let pfCache = null;
+function pfCacheGet() {
+  if (!pfCache) { try { pfCache = JSON.parse(localStorage.getItem(PF_CACHE) || "null"); } catch (e) {} if (!pfCache || !pfCache.d || !pfCache.k) pfCache = { d: {}, k: {} }; }
+  return pfCache;
+}
+function pfCacheSave() {
+  try { const j = JSON.stringify(pfCache); if (j.length < 2.5e6) localStorage.setItem(PF_CACHE, j); else localStorage.removeItem(PF_CACHE); } catch (e) {}
+}
 async function pfSoireesDe(gids) {
-  const out = {};
-  for (let i = 0; i < gids.length; i += 30) {
-    const snap = await pfColl().where("g", "array-contains-any", gids.slice(i, i + 30)).get();
-    snap.docs.forEach(doc => { try { const d = pxClean(JSON.parse(doc.data().j)); if (String(d.d || "") >= PF_DEBUT) out[doc.id] = d; } catch (e) {} });
+  const C = pfCacheGet(), all = gids.slice().sort(), want = new Set(all);
+  for (let i = 0; i < all.length; i += 30) {
+    const part = all.slice(i, i + 30), key = pfHash(part.join(","));
+    const r = await pfQuery(part, C.k[key]);
+    r.docs.forEach(doc => { const v = doc.data(); try { const d = JSON.parse(v.j); if (String(d.d || "") < PF_DEBUT) return; C.d[doc.id] = { j: v.j, g: v.g || [] }; } catch (e) {} });
+    C.k[key] = r.st;
   }
-  return Object.values(out);
+  pfCacheSave();
+  const out = [];
+  Object.values(C.d).forEach(x => { if (!(x.g || []).some(g => want.has(g))) return; try { out.push(pxClean(JSON.parse(x.j))); } catch (e) {} });
+  return out;
 }
 function pfStatsDe(list, gids) {
   const S = { players: {}, soirees: {}, parties: {}, records: state.records };
@@ -3738,6 +3802,34 @@ function viewSoiree() {
 
 // fin de soirée avec une partie pas finie : rien de noté, elle disparaît ; sinon elle est terminée (les châtiments restent)
 function enCoursVide(p) { return !(p.gamelles || []).length && !Object.keys(p.places || {}).length && !(p.turns || []).length; }
+/* Terminer une soirée : à la main (« Terminer la soirée »), ou toute seule quand elle est oubliée (voir soireeOubliee) */
+function terminerSoiree(s, quand) {
+  const live = partiesOf(s.id).find(p => p.status === "live"); if (live) finirEnCours(live);
+  if (typeof pfAutoLink === "function") pfAutoLink(s.playerIds || []);
+  const titles = computeTitles(s.id);
+  ui.endSoiree = s.id; ui.confirm = null; ui.partieId = null;
+  put("soirees", s.id, Object.assign({}, state.soirees[s.id] || s, { closed: true, titles, closedAt: quand || new Date().toISOString() }, quand ? { auto: 1 } : {}));
+  if (typeof pfSync === "function") setTimeout(() => pfSync(), 3000);
+  const order = { fun: 0, esc: 1, ten: 2, lum: 3 };
+  titles.slice().sort((a, b) => order[a.k] - order[b.k]).forEach(announce);
+  const tro = troUnlocked(s.id); if (tro.length) { TroMusic.preloadThemes(tro.map(u => [u.f, u.secret ? 3 : u.k])); put("soirees", s.id, Object.assign({}, state.soirees[s.id], { tro })); tro.forEach(u => announce({ tro: u })); }
+}
+// une soirée sans rien de nouveau depuis 12 h se termine toute seule à l'ouverture de l'appli (sinon elle ne compte jamais en ligne)
+const SOIREE_OUBLI = 12 * 3600e3;
+function soireeDerniere(s) {
+  let t = Date.parse(s.date) || 0;
+  partiesOf(s.id).forEach(p => { t = Math.max(t, p.started || 0, p.ended || 0); (p.gamelles || []).forEach(x => { t = Math.max(t, x.t || 0); }); });
+  return t;
+}
+function soireeOubliee() {
+  if (!canWrite) return;
+  const s = activeSoiree(); if (!s) return;
+  const t = soireeDerniere(s); if (!t || Date.now() - t < SOIREE_OUBLI) return;
+  const quand = new Date(t).toISOString();
+  // les titres s'annoncent une fois l'écran d'accueil passé
+  const go = () => { if (document.querySelector(".intro")) { setTimeout(go, 400); return; } const cur = state.soirees[s.id]; if (!cur || cur.closed) return; terminerSoiree(cur, quand); render(); toast("Ta dernière soirée n'était pas terminée : c'est fait, elle compte maintenant."); };
+  go();
+}
 function finirEnCours(live) {
   if (enCoursVide(live)) { remove("parties", live.id); return; }
   const p = JSON.parse(JSON.stringify(live));
@@ -3776,7 +3868,7 @@ function viewNewSoiree() {
     <h3>Ce soir, qui part dans les ténèbres ?</h3>
     <p class="muted small">Touche les joueurs présents ou ajoute-les, puis lance la soirée.</p>
     ${canWrite ? `<button class="btn primary block scanbtn" data-act="px-scan">📷 Ils ont l'appli ? Scanne leur QR joueur</button>` : ""}
-    ${all.length ? `<div class="row">${all.map(p => `<button class="chip ${sel.has(p.id) ? "on" : ""}" data-act="pick" data-id="${p.id}" aria-pressed="${sel.has(p.id)}">${esc(p.name)}</button>`).join("")}</div>` : `<div class="empty">Aucun joueur pour l'instant. Ajoute le premier ci-dessous.</div>`}
+    ${all.length ? `<div class="row">${all.map(p => { const m = typeof pfMatch === "function" && pfMatch(p); return `<button class="chip ${sel.has(p.id) ? "on" : ""}" data-act="pick" data-id="${p.id}" aria-pressed="${sel.has(p.id)}">${esc(p.name)}${m ? ` <small class="muted">· ${esc(m.c)}</small>` : ""}</button>`; }).join("")}</div>` : `<div class="empty">Aucun joueur pour l'instant. Ajoute le premier ci-dessous.</div>`}
     ${pfAmisHTML(sel)}${pxCodeHTML()}
     ${canWrite ? addPlayerForm("new") : ""}
     ${all.length && canWrite ? `<button class="linkbtn" data-act="manage">Renommer ou supprimer un joueur</button>` : ""}
@@ -7787,6 +7879,7 @@ document.addEventListener("click", e => {
     }
     case "new-soiree": {
       const pick = (ui.newSoireePlayers || []).filter(x => state.players[x]); if (pick.length < 2) return;
+      if (typeof pfAutoLink === "function") pfAutoLink(pick);
       const id = uid(); put("soirees", id, { id, date: new Date().toISOString(), playerIds: pick, closed: false });
       ui.newSoireePlayers = null; return;
     }
@@ -8021,17 +8114,7 @@ document.addEventListener("click", e => {
     }
     case "confirm-no": ui.confirm = null; break;
     case "close": ui.confirm = "close"; break;
-    case "close-yes": {
-      const live = partiesOf(s.id).find(p => p.status === "live"); if (live) finirEnCours(live);
-      const titles = computeTitles(s.id);
-      ui.endSoiree = s.id; ui.confirm = null; ui.partieId = null;
-      put("soirees", s.id, Object.assign({}, s, { closed: true, titles, closedAt: new Date().toISOString() }));
-      setTimeout(() => pfSync(), 3000);
-      const order = { fun: 0, esc: 1, ten: 2, lum: 3 };
-      titles.slice().sort((a, b) => order[a.k] - order[b.k]).forEach(announce);
-      const tro = troUnlocked(s.id); if (tro.length) { TroMusic.preloadThemes(tro.map(u => [u.f, u.secret ? 3 : u.k])); put("soirees", s.id, Object.assign({}, state.soirees[s.id], { tro })); tro.forEach(u => announce({ tro: u })); }
-      return;
-    }
+    case "close-yes": terminerSoiree(s); return;
     case "end-ok": ui.endSoiree = null; break;
     case "recap": ui.sheet = null; recapShow(el.dataset.id, recapTheme()); break;
     case "recap-th": { const i = RECAP_ORDER.indexOf(ui.sheet.theme), n = RECAP_ORDER.length; recapShow(ui.sheet.sid, RECAP_ORDER[(i + Number(el.dataset.d) + n) % n]); break; }
@@ -8075,6 +8158,7 @@ if (typeof fbSepare === "function") fbSepare();
 connect();
 pxBoot();
 pxDedupSoon();
+setTimeout(soireeOubliee, 1500);
 // Écran toujours allumé tant qu'une soirée est en cours (si le téléphone le permet)
 let wakeLock = null;
 async function keepAwake() {
