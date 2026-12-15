@@ -5312,7 +5312,7 @@ function cdMount() {
 /* ---------- Le Dessin : zone de dessin (gardée en mémoire tant que la carte est ouverte, pas en base) ---------- */
 function dwState() { if (!ui.dw) ui.dw = { s: [], col: DW_COLS[0], w: 6, er: false }; return ui.dw; }
 function ritDessinView(r, c, head) {
-  const [pts0, th, idee] = DESSIN[c.w]; const pts = pts0 + 1; // +1 par niveau (15/12/2026) const rt = ui.rt || {}; const T = r.turn;
+  const [pts0, th, idee] = DESSIN[c.w]; const pts = pts0 + 1; /* +1 par niveau (15/12/2026) */ const rt = ui.rt || {}; const T = r.turn;
   const stars = `<span class="dw-pts">${pts} points</span>`;
   const timer = rt.run ? `<b class="dw-left" id="rit-left">${rt.left}</b>` : "";
   if (c.ph === "draw") {
