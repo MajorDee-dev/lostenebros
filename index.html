@@ -4849,11 +4849,9 @@ function duelMore(c) {
 }
 // thèmes de la finale : ceux pas joués depuis le plus longtemps d'abord
 function duelThemes(n) {
-  const all = [...new Set(DUEL.map(q => q[0]))]; const rec = state.records["vu-dth"];
-  const seen = (rec && Array.isArray(rec.ids) ? rec.ids : []).filter(t => all.includes(t));
-  const pick = shuf(all.filter(t => !seen.includes(t))).concat(seen).slice(0, n);
-  state.records["vu-dth"] = { ids: seen.filter(t => !pick.includes(t)).concat(pick) }; saveLocal(); mark("records", "vu-dth", "put");
-  return shuf(pick);
+  // thèmes tirés complètement au hasard parmi tous les thèmes (15/12/2026, choix de Clément)
+  const all = [...new Set(DUEL.map(q => q[0]))];
+  return shuf(all).slice(0, n);
 }
 function duelSeen(ids) {
   ids = [...new Set(ids)];
