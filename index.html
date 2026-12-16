@@ -3485,25 +3485,45 @@ function pfRetourCheck() {
    ses trophées du plus petit au plus grand, et enfin la fiche de la soirée */
 function pfRetourStart(sid) {
   const s = state.soirees[sid], o = pxOwner(); if (!s || !o) return;
-  const me = o.pid, mine = (s.titles || []).filter(t => (t.who || []).includes(me)).map(t => Object.assign({}, t, { who: [me] }));
-  const ordre = t => t.k === "fun" ? 0 : t.k === "lum" ? 2 : t.k === "ten" ? 3 : 1;
-  let tro = []; try { tro = troUnlocked(sid).filter(u => u.who === me); } catch (e) {}
-  announce({ seal: done => pfRetourSeal(s, sid, mine, tro, ordre, done) });
+  announce({ seal: done => pfRetourSeal(s, sid, o.pid, null, done) });
 }
-function pfRetourSeal(s, sid, mine, tro, ordre, done) {
-  const el = document.createElement("div"); el.className = "reveal lum ret-seal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Ta soirée t'attend");
+/* les deux séries : "mine" = mes titres et trophées, "all" = ceux de toute la soirée */
+function pfRetourSerie(s, sid, me, mode) {
+  const ordre = t => t.k === "fun" ? 0 : t.k === "lum" ? 2 : t.k === "ten" ? 3 : 1;
+  let tro = []; try { tro = troUnlocked(sid); } catch (e) {}
+  const tit = (s.titles || []).filter(t => mode === "all" || (t.who || []).includes(me)).map(t => Object.assign({}, t, { who: mode === "all" ? t.who : [me] }));
+  if (mode !== "all") tro = tro.filter(u => u.who === me);
+  return { tit: tit.sort((a, b) => ordre(a) - ordre(b)), tro };
+}
+const pfRetCompte = x => [x.tit.length ? `${x.tit.length} titre${x.tit.length > 1 ? "s" : ""}` : "", x.tro.length ? `${x.tro.length} trophée${x.tro.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ");
+/* vu = null : le sceau du début ; vu = "mine" ou "all" : l'écran entre les deux séries */
+function pfRetourSeal(s, sid, me, vu, done) {
+  const M = pfRetourSerie(s, sid, me, "mine"), T = pfRetourSerie(s, sid, me, "all");
+  const fin = { fin: () => { ui.sheet = { step: "px-retour", sid }; render(); } };
+  const autre = vu === "mine" ? T : vu === "all" ? M : null;
+  // rien de plus à montrer dans l'autre série : on file au résumé
+  if (vu && (!autre.tit.length && !autre.tro.length || (M.tit.length === T.tit.length && M.tro.length === T.tro.length))) { revealQueue.unshift(fin); done(); return; }
+  const pareil = M.tit.length === T.tit.length && M.tro.length === T.tro.length;
+  const choix = vu === null && pareil ? [["mine", "✦ Briser le sceau", pfRetCompte(M) || "tes résultats t'attendent"]]
+    : vu === null
+    ? [["mine", "✦ Mes titres et trophées", pfRetCompte(M) || "rien pour toi cette fois"], ["all", "✦ Toute la soirée", pfRetCompte(T) || "aucun titre"]]
+    : vu === "mine" ? [["all", "✦ Voir toute la soirée", pfRetCompte(T)], ["fin", "Voir le résumé", "classement et stats"]]
+    : [["mine", "✦ Revoir seulement les miens", pfRetCompte(M) || "rien pour toi cette fois"], ["fin", "Voir le résumé", "classement et stats"]];
+  const el = document.createElement("div"); el.className = "reveal lum ret-seal" + (vu ? " ret-mid" : ""); el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", vu ? "Et maintenant ?" : "Ta soirée t'attend");
   el.innerHTML = `<div class="rays"></div><div class="stage"><div class="emoji ret-wax" aria-hidden="true">LT</div></div>
-    <div class="kicker">Ta soirée du ${esc(fmtDate(s.date))}</div><div class="ttl">Les Ténèbres ont rendu leur verdict</div>
-    <div class="why">${mine.length + tro.length ? `${mine.length ? `${mine.length} titre${mine.length > 1 ? "s" : ""}` : ""}${mine.length && tro.length ? " et " : ""}${tro.length ? `${tro.length} trophée${tro.length > 1 ? "s" : ""}` : ""} t'attendent` : "Tes résultats t'attendent"}</div>
-    <div class="tap">Touche pour briser le sceau</div>`;
+    <div class="kicker">${vu ? "Et maintenant ?" : `Ta soirée du ${esc(fmtDate(s.date))}`}</div>
+    <div class="ttl">${vu === "mine" ? "Les autres aussi ont eu leur sort" : vu === "all" ? "Et toi, dans tout ça ?" : "Les Ténèbres ont rendu leur verdict"}</div>
+    <div class="ret-ch">${choix.map(([k, a, b]) => `<button type="button" data-ret="${k}"${k === "fin" ? ` class="sec"` : ""}><b>${esc(a)}</b><small>${esc(b)}</small></button>`).join("")}</div>`;
   document.body.appendChild(el);
-  try { if (navigator.vibrate) navigator.vibrate([40, 30, 40]); } catch (e) {}
+  if (!vu) try { if (navigator.vibrate) navigator.vibrate([40, 30, 40]); } catch (e) {}
   let open = false; const shownAt = Date.now();
-  el.addEventListener("click", () => {
-    if (open || Date.now() - shownAt < 600) return; open = true;
+  el.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-ret]"); if (!b || open || Date.now() - shownAt < 500) return; open = true;
     el.classList.add("out"); setTimeout(() => el.remove(), 250);
-    // ses annonces passent juste après le sceau, avant tout ce qui serait arrivé entre-temps dans la file
-    const suite = mine.sort((a, b) => ordre(a) - ordre(b)).concat(tro.map(u => ({ tro: u })), [{ fin: () => { ui.sheet = { step: "px-retour", sid }; render(); } }]);
+    const k = b.dataset.ret, X = k === "all" ? T : M;
+    // la série passe juste après cet écran, avant tout ce qui serait arrivé entre-temps dans la file
+    const suite = k === "fin" ? [fin] : X.tit.concat(X.tro.map(u => ({ tro: u })), [vu ? fin : { seal: d => pfRetourSeal(s, sid, me, k, d) }]); // après la 2e série : le résumé
     revealQueue.unshift(...suite);
     setTimeout(done, 260);
   });
@@ -3535,7 +3555,7 @@ function pfRetourHTML(sh, box, close) {
   const st = document.createElement("style");
   st.textContent = `.ret-me{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}.ret-me div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
 .ret-me b{display:block;font-family:var(--font-ui);font-size:1.5rem;color:var(--lumiere)}.ret-me span{font-size:.8rem;color:var(--muted)}
-.ret-seal .ret-wax{width:110px;height:110px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:var(--wax);color:#f3d6c8;font-family:var(--font-display);font-size:2.6rem;box-shadow:0 0 0 6px var(--wax-edge),0 0 40px rgba(210,58,58,.55)}
+.ret-ch{position:relative;display:flex;flex-direction:column;gap:10px;width:min(340px,92%);margin-top:22px;animation:up .5s 1s both}.ret-ch button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 16px;border-radius:14px;border:2px solid var(--lumiere);background:rgba(236,179,92,.12);color:var(--lumiere);font-family:var(--font-ui);cursor:pointer}.ret-ch button b{font-size:1.15rem}.ret-ch button small{color:var(--muted);font-size:.85rem}.ret-ch button.sec{border-color:var(--line);background:var(--surface);color:var(--fg)}.ret-seal{cursor:default}.ret-seal.ret-mid .ret-wax{width:80px;height:80px;font-size:1.9rem}.ret-seal .ret-wax{width:110px;height:110px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:var(--wax);color:#f3d6c8;font-family:var(--font-display);font-size:2.6rem;box-shadow:0 0 0 6px var(--wax-edge),0 0 40px rgba(210,58,58,.55)}
 .ret-tro{display:grid;gap:8px;margin:6px 0}.ret-tro .tro-cell{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px}.ret-tro .ret-pic{flex:0 0 96px;width:96px}.ret-tro .ret-pic svg{width:96px!important;height:auto!important;max-width:none!important;margin:0!important;display:block}.ret-tro .ret-txt{display:flex;flex-direction:column;gap:3px;min-width:0}.ret-tro .ret-txt b{font-size:20px;line-height:1.1}.ret-tro .ret-txt small{font-size:14px;color:var(--muted)}.ret-tro .ret-tier{text-transform:uppercase;letter-spacing:.12em;font-size:11px!important;color:var(--lumiere)!important}.ret-tro .ret-see{color:var(--lumiere)!important;font-size:13px!important}.ret-sai{margin:8px 0}.ret-slot:empty{display:none}`;
   document.head.appendChild(st);
 })();
