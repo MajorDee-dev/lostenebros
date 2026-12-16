@@ -6888,6 +6888,7 @@ const MET = {
   or: ["#3e2603", "#9a6c0a", "#eec055", "#fff6c8", "#cf9a22", "#553505", "#2e1c02"],
   ivoire: ["#3a3022", "#9c8c6c", "#e6dcc6", "#ffffff", "#cbbd9e", "#5e5240", "#2a2418"],
   onyx: ["#000", "#120e1c", "#2e2840", "#a89ccc", "#201a30", "#08060e", "#000"],
+  fer: ["#000", "#16161c", "#3c3c48", "#a4a4b4", "#26262e", "#0a0a0e", "#000"],
   nuit: ["#02040c", "#0b1630", "#24427a", "#a8ccff", "#16305c", "#050a18", "#000"],
   obs: ["#050101", "#2a0606", "#7a1414", "#ff8a6a", "#5a0c0c", "#120202", "#000"]
 };
@@ -7185,15 +7186,31 @@ const OBJ = {
   },
 
   // Le Tyran : la couronne de fer aux longues pointes, posée sur un coussin de sang
-  tyran(id, st, acc) {
-    let sp = ""; [-36, -24, -12, 0, 12, 24, 36].forEach((x, i) => { const h = 58 - Math.abs(x) * .7; sp += `<path d="M${100 + x - 5} 120L${100 + x} ${120 - h}L${100 + x + 5} 120z" fill="url(#${id}c)" ${SK}/>`; });
-    return `<circle cx="100" cy="100" r="70" fill="${acc}" opacity=".14"/><g filter="url(#${id}d)">
-      <path d="M50 160c0-14 22-22 50-22s50 8 50 22c0 12-22 20-50 20s-50-8-50-20z" fill="#6a0a10" ${SK}/><path d="M54 158c10 8 82 8 92 0" stroke="#a01820" stroke-width="2" fill="none"/>
-      ${[52, 148].map(x => `<path d="M${x} 162l-6 10 8-2 2 8 4-12z" fill="url(#${id}v)"/>`).join("")}
-      ${sp}<path d="M60 120c0-6 18-10 40-10s40 4 40 10v18c0 6-18 10-40 10s-40-4-40-10z" fill="url(#${id}c)" ${SK}/>
-      <path d="M60 128c0 6 18 10 40 10s40-4 40-10" stroke="rgba(0,0,0,.4)" fill="none"/>
-      ${[70, 85, 100, 115, 130].map((x, i) => `<circle cx="${x}" cy="${130 + (i % 2) * 2}" r="${i === 2 ? 4.5 : 3}" fill="${acc}" stroke="url(#${id})" stroke-width="1.4"/>`).join("")}</g>
-      <g filter="url(#${id}d)"><path d="M78 180h44l8 18H70z" fill="url(#${id}c)" ${SK}/></g>`;
+  tzBase(id, name) {
+    const crack = "M44 214l10-6 6 4 8-8M78 226l6-10 10-2 4-8M118 206l8 8 12-2 6 10M150 220l-6-8 4-8";
+    let emb = ""; for (let i = 0; i < 9; i++) { const x = 40 + (i * 37) % 120, d = 3 + (i % 4), b = (i * .7) % 4; emb += `<circle cx="${x}" cy="200" r="${1 + (i % 3) * .5}" fill="#ff8a3a"><animate attributeName="cy" values="200;${40 + (i * 13) % 60}" dur="${d}s" begin="${b}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${d}s" begin="${b}s" repeatCount="indefinite"/></circle>`; }
+    return `<defs><radialGradient id="${id}hal" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff4a0a" stop-opacity=".45"/><stop offset=".55" stop-color="#ff2a0a" stop-opacity=".16"/><stop offset="1" stop-color="#ff2a0a" stop-opacity="0"/></radialGradient><linearGradient id="${id}ob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2226"/><stop offset=".4" stop-color="#0c0809"/><stop offset="1" stop-color="#000"/></linearGradient>
+      <filter id="${id}gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <ellipse cx="100" cy="230" rx="84" ry="8" fill="#ff3a0a" opacity=".35"><animate attributeName="opacity" values=".2;.45;.2" dur="3s" repeatCount="indefinite"/></ellipse>
+      <path d="M26 232L40 196H160L174 232Z" fill="url(#${id}ob)" stroke="#3a2a2a" stroke-width=".8"/><path d="M40 196H160L156 204H44Z" fill="#3a3034"/>
+      <path d="${crack}" stroke="#ff5a1a" stroke-width="1.6" fill="none" filter="url(#${id}gl)"><animate attributeName="opacity" values=".55;1;.55" dur="2.4s" repeatCount="indefinite"/></path>
+      <path d="M70 218h60" stroke="#ff5a1a" stroke-opacity=".25"/><text x="100" y="226" font-size="7" text-anchor="middle" fill="#ff8a4a" font-family="Georgia,serif" letter-spacing="2" filter="url(#${id}gl)">${name || "LE TYRAN"}</text>${emb}`;
+  },  tyran(id, st, acc, name) { // Le Trône de lames : un trône dont le dossier est un éventail d'épées, couronne en feu sur l'assise
+    const G = grads("or", "#ff2a1a"), F = grads("fer", "#ff5a1a"), g = G.id, fe = F.id;
+    let bl = ""; for (let i = 0; i < 15; i++) { const a = -70 + i * 10, L = 92 - Math.abs(a) * .35 + (i % 2) * 8; bl += `<g transform="rotate(${a} 100 124)"><path d="M97 124V${f(124 - L)}l3-8 3 8V124z" fill="url(#${fe}c)" ${SK}/><path d="M100 ${f(118 - L)}V122" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/><path d="M93 ${f(128 - L * .25)}h14" stroke="url(#${g}c)" stroke-width="2.4"/></g>`; }
+    const flame = (x, d, b) => `<path d="M${x - 7} 120c-3-10 4-16 2-26 6 6 6 12 6 16 2-10 6-14 4-24 8 8 10 20 6 34z" fill="url(#${id}fl)"><animate attributeName="opacity" values=".7;1;.7" dur="${d}s" begin="${b}s" repeatCount="indefinite"/></path>`;
+    return `<defs>${G.defs}${F.defs}<linearGradient id="${id}fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff2a0a"/><stop offset=".5" stop-color="#ff8a1a"/><stop offset="1" stop-color="#fff2a0" stop-opacity=".3"/></linearGradient>
+      <linearGradient id="${id}vel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a0101a"/><stop offset="1" stop-color="#2a0204"/></linearGradient></defs>
+      <circle cx="100" cy="96" r="92" fill="url(#${id}hal)"/>${OBJ.tzBase(id, name)}
+      <g filter="url(#${id}d)">${bl}</g>
+      <g filter="url(#${id}d)"><path d="M70 96h60v40H70z" fill="url(#${id}vel)" stroke="url(#${g}c)" stroke-width="1.6"/>
+      <path d="M52 124h28v62H52zM120 124h28v62h-28z" fill="url(#${fe})" ${SK}/><path d="M48 118h36v8H48zM116 118h36v8h-36z" fill="url(#${g}c)" ${SK}/>
+      ${skull(g, 66, 110, .78, "#ff2a1a")}${skull(g, 134, 110, .78, "#ff2a1a")}
+      <path d="M66 140h68v14H66z" fill="url(#${id}vel)" stroke="url(#${g}c)" stroke-width="1.4"/><path d="M62 152h76v10H62z" fill="url(#${fe}c)" ${SK}/>
+      <path d="M70 162h60l4 24H66z" fill="url(#${fe})" ${SK}/><path d="M76 168l10 12M90 166l4 16M110 166l-4 16M124 168l-10 12" stroke="#ff5a1a" stroke-opacity=".7"/>
+      <path d="M48 186h104v8H48z" fill="url(#${g}c)" ${SK}/></g>
+      <g transform="translate(0 20)">${flame(90, 1.1, 0)}${flame(102, 1.4, .3)}${flame(112, 1.2, .6)}</g>
+      <g filter="url(#${id}d)"><path d="M84 148l-3-14 7 6 6-10 6 10 6-10 6 10 7-6-3 14z" fill="url(#${g}v)" ${SK}/><rect x="83" y="146" width="34" height="5" rx="1" fill="url(#${g}c)"/>${gem(g, 100, 148.5, 2.2, "#ff2a1a")}</g>`;
   },
 
   // La Remontada : une lance qui remonte en flèche depuis le fond, traînée de feu, au travers d'une couronne de laurier
@@ -7258,6 +7275,7 @@ const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", le
 const METAL = ["bronze", "argent", "or"];
 function trophy(fam, st, opts) {
   opts = opts || {}; const metal = opts.metal || METAL[st - 1], acc = ACC[fam], g = grads(metal, acc), id = g.id;
+  if (fam === "tyran") return `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img"><defs>${g.defs}</defs>${OBJ.tyran(id, st, acc, opts.name)}</svg>`; // le Tyran a son propre socle (obsidienne et lave)
   const aura = st >= 3 ? `<circle cx="100" cy="104" r="100" fill="url(#${id}a)"/>${fam === "lux" || fam === "nox" || fam === "fleau" ? "" : rays(id, 104, 24, .3)}` : st === 2 ? `<circle cx="100" cy="104" r="90" fill="url(#${id}a)" opacity=".45"/>` : "";
   const plate = opts.name ? `<text x="100" y="222.6" font-size="6.3" text-anchor="middle" fill="${g.ink}" font-family="Georgia,serif" letter-spacing=".5">${opts.name}</text>` : `<path d="M82 220h36" stroke="${g.ink}" stroke-width=".8" opacity=".5"/>`;
   const plinthOrn = st >= 2 ? `<g opacity=".9">${[46, 154].map(x => `<path d="M${x} 220c4-4 4-4 8 0-4 4-4 4-8 0z" fill="url(#${id}v)"/>`).join("")}</g>` : "";
@@ -7292,7 +7310,7 @@ const TRO = [
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
   { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
-const TRO_EN_ATTENTE = ["tyran"]; // secrets pas encore validés par Clément (dessins à voir)
+const TRO_EN_ATTENTE = []; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
   { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
