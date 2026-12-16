@@ -7087,9 +7087,28 @@ function cineTyran(b, t0) {
   hit(b, t, .7); stomp(b, t, .5); braam(b, r, t, 4.5, .06); braam(b, r + 3, t, 4.5, .035); braam(b, r + 7, t, 4.5, .035); demon(b, r + 12, t, 4, .04); choir(b, C(r + 12, [0, 3, 7, 12, 15]), t, 4.2, .03); gong(b, t, r - 2, .12, 6); cymbal(b, t, 1);
   t += 4.6; heart(b, t, .35); heart(b, t + 1.4, .2); sub(b, r - 12, t, 2, .06);
 }
-const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable, due: cineDue, fleau: cineFleau, chelem: cineChelem, styx: cineStyx , tyran: cineTyran };
+/* ---------- Le Stratège (17/12/2026) : le thriller de la partie d'échecs ---------- */
+// C. Le thriller : la pendule d'échecs sert de métronome, cordes nerveuses en staccato, violon qui cherche le coup, la tension monte… et le coup de grâce
+function cineStr(b, t0, tier) {
+  const r = 52, s = .16; let t = t0 + .1;
+  for (let i = 0; i < 6; i++) tick(b, t + i * .32, .035); t += 2;
+  const pat = [0, 0, 12, 0, 7, 0, 10, 0], harm = [0, 0, 3, 3, -2, -2, 5, 5, 0, 0, -4, -4];
+  const bars = tier === 1 ? 6 : tier === 2 ? 9 : 12;
+  for (let k = 0; k < bars; k++) { const tb = t + k * 8 * s, h = harm[k];
+    pat.forEach((x, i) => saw(b, r + h + x - 12, tb + i * s, s * .55, .012 + .001 * k, 1600 + k * 120));
+    [0, 4].forEach(i => tick(b, tb + i * s, .03)); kick(b, tb, .18 + .02 * k); if (k >= 3) kick(b, tb + 4 * s, .15);
+    if (k >= 6) snare(b, tb + 6 * s, .06); if (k % 4 === 3) riser(b, tb, 8 * s, .02); }
+  const mel = [[64, 4], [67, 4], [66, 4], [62, 4], [64, 4], [71, 4], [69, 8], [68, 4], [69, 4], [71, 4], [72, 4], [74, 8], [76, 8]];
+  const cut = bars === 6 ? 7 : bars === 9 ? 10 : 13; line(b, t, s, mel.slice(0, cut), (bb, nn, tt, d) => violin(bb, nn, tt, d * .95, .03));
+  t += bars * 8 * s;
+  // silence, la dernière pièce glisse… et le mat
+  whoosh(b, t, .5, .05); t += .55; hit(b, t, .45); braam(b, r - 24, t, 2.6, .045); clack(b, t, .12);
+  strings(b, C(r - 12, [0, 7, 12, 15, 19]), t, 3, .016); if (tier >= 2) brass(b, r, t, 2.2, .04); if (tier >= 3) { choir(b, C(r, [0, 7, 15]), t, 3, .02); timpani(b, t + .4, r - 24, .3); }
+  tick(b, t + 2.6, .03);
+}
+const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable, due: cineDue, fleau: cineFleau, chelem: cineChelem, styx: cineStyx , tyran: cineTyran , str: cineStr };
 // durée de chaque morceau (fin du son + une marge), mesurée
-const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7], due: [13.3, 17.3, 23.6], fleau: [20.9, 20.9, 20.9], chelem: [14.9, 14.9, 14.9], styx: [24.3, 24.3, 24.3] , tyran: [21.9, 21.9, 21.9] };
+const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7], due: [13.3, 17.3, 23.6], fleau: [20.9, 20.9, 20.9], chelem: [14.9, 14.9, 14.9], styx: [24.3, 24.3, 24.3] , tyran: [21.9, 21.9, 21.9] , str: [15.4, 19.2, 23.5] };
 const isCup = id => ["automne", "hiver", "printemps", "ete"].includes(id);
 const cineDur = (id, tier) => CDUR[id][tier - 1];
 // remplace themePlay / themeRender pour les thèmes recomposés ; les autres gardent leur version
