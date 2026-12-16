@@ -5511,7 +5511,7 @@ function ritFinish(p, deltas, msg, res) {
   // Le Stratège : le joueur désigné (mimeur, dessinateur, Qui suis-je, Mot de passe, Chifoumi, Chrono) dont l'équipe marque grâce à lui
   if (r.cur.i >= 0 && r.cur.who != null) { const c = r.cur, ws = Array.isArray(c.who) ? c.who : [c.who];
     const side = k => c.sides ? c.sides[k] : c.t === "pfc" ? (k ? c.opp : r.turn) : c.t === "mdp" ? c.team : r.turn;
-    const des = ws.filter((id, k) => (deltas[side(k)] || 0) > 0); if (des.length) r.deck[r.cur.i].des = des; }
+    const des = ws.filter((id, k) => (deltas[side(k)] || 0) * m > (c.t === "qsj" ? 3 : 0)); // Qui suis-je : seulement au-delà de 3 points (Clément) if (des.length) r.deck[r.cur.i].des = des; }
   const gains = deltas.map((v, i) => v ? `${tTag(r, i)} ${v * m > 0 ? "+" : ""}${fp(v * m)} point${Math.abs(v * m) > 1 ? "s" : ""}` : "").filter(Boolean);
   r.cur.step = "res"; r.cur.msg = msg + (gains.length ? `<br><span class="gain">${gains.join(" · ")}</span>` : "");
   ritStop(); ui.rt = null; ui.ri = {}; ui.du = null;
