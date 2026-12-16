@@ -7266,6 +7266,7 @@ const TRO = [
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
   { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
+const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran", "remontada", "chelem", "styx", "fidele", "intouchable"]; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
   { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
@@ -7277,7 +7278,7 @@ const TRO_SECRETS = [
   { id: "styx", emb: "styx", metal: "obs", name: "La Traversée du Styx", what: "Porteur de Lumière avec au moins 6 culs secs la même soirée", v: x => x.styx },
   { id: "fidele", emb: "fidele", metal: "or", name: "Le Fidèle", what: "Au moins une soirée par mois, 12 mois d'affilée", v: x => x.moisRun >= 12 },
   { id: "intouchable", emb: "intouchable", metal: "argent", name: "L'Intouchable", what: "Une soirée d'au moins 5 parties sans boire une gorgée", v: x => x.intouchable }
-];
+].filter(z => !TRO_EN_ATTENTE.includes(z.id));
 const TRO_METAL = ["bronze", "argent", "or"];
 const troCounts = s => s.closed && (typeof soireeCompte !== "function" || soireeCompte(s));
 function troStats(id, exclude) {
