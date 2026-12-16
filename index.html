@@ -3846,6 +3846,22 @@ function computeTitles(sid) {
   fun("🔬", "Jamy", streak("quiz"), 5, "5 bonnes réponses d'affilée au Quiz");
   const nons = {}; ps.filter(p => p.game === "ouinon").forEach(p => (p.turns || []).forEach(x => { if (!x.ok) nons[x.p] = (nons[x.p] || 0) + 1; }));
   fun("🐓", "Le Gaulois réfractaire", nons, 6, "A dit non 6 fois au OUI ou NON Sans Débattre");
+  // Le Rituel (titres du 16/12/2026, comptés à partir de leur mise en ligne)
+  const rits = ps.filter(p => p.rit);
+  const fxc = k => { const m = {}; rits.forEach(p => (p.rit.deck || []).forEach(d => (d.fx || []).forEach(([kk, w]) => { if (kk === k) (w || []).forEach(id => m[id] = (m[id] || 0) + 1); }))); return m; };
+  const duels = {}; rits.forEach(p => Object.entries(p.rit.duelWins || {}).forEach(([id, v]) => duels[id] = (duels[id] || 0) + v));
+  fun("⚔️", "Excalibur", duels, 3, "3 duels gagnés au Rituel dans la soirée : l'épée est sortie du rocher");
+  const pactes = {}; ps.forEach(p => (p.gamelles || []).forEach(g => { if (g.pacte) pactes[g.p] = (pactes[g.p] || 0) + 1; }));
+  fun("💥", "Le Kamikaze", pactes, 3, "3 Pactes scellés dans la soirée");
+  fun("🧭", "Marco Polo", fxc("marco"), 1, "Carte du monde : les 5 villes à moins de 300 km");
+  fun("🎨", "Picasso", fxc("picasso"), 1, "A fait deviner un Dessin de la plus haute difficulté");
+  fun("💣", "Le Démineur", fxc("demineur"), 1, "Cases piégées : 8 cases sûres trouvées sans sauter");
+  fun("⏱️", "L'Horloger", fxc("horloger"), 1, "Chrono aveugle : les 3 manches à moins de 0,2 s de la cible");
+  fun("📊", "Le Sondeur", fxc("sondeur"), 1, "Famille en or : les 8 réponses trouvées");
+  const lost = {}; rits.filter(p => p.status === "done" && p.rit.win != null).forEach(p => (p.rit.teams || []).forEach((t, i) => { if (i !== p.rit.win) (t.ids || []).forEach(id => lost[id] = (lost[id] || 0) + 1); }));
+  fun("⛓️", "Le Boulet", lost, 3, "Dans l'équipe perdante de 3 Rituels dans la soirée");
+  fun("🥊", "Rocky", fxc("rocky"), 3, "3 Chifoumi gagnés dans la soirée");
+  fun("🔮", "Le Mentaliste", fxc("qsj12"), 1, "Qui suis-je : 12 personnages trouvés en un seul défi");
   fun("🐟", "Le Saumon", count("tp", "tp"), 6, "Minoritaire 6 fois au Tu préfères : toujours à contre-courant");
   const fingers = {}; ps.filter(p => p.game === "qp").forEach(p => (p.gamelles || []).forEach(g => { if (g.type === "qp") fingers[g.p] = (fingers[g.p] || 0) + (g.g || 1); }));
   fun("🤠", "Wanted", fingers, 8, "Désigné par 8 doigts au Qui pourrait");
@@ -5512,6 +5528,16 @@ function ritFinish(p, deltas, msg, res) {
   if (r.cur.i >= 0 && r.cur.who != null) { const c = r.cur, ws = Array.isArray(c.who) ? c.who : [c.who];
     const side = k => c.sides ? c.sides[k] : c.t === "pfc" ? (k ? c.opp : r.turn) : c.t === "mdp" ? c.team : r.turn;
     const des = ws.filter((id, k) => (deltas[side(k)] || 0) * m > (c.t === "qsj" ? 3 : 0)); if (des.length) r.deck[r.cur.i].des = des; } // Qui suis-je : seulement au-delà de 3 points (Clément)
+  // titres fun du Rituel (16/12/2026) : les exploits de la carte, retenus avec elle
+  if (r.cur.i >= 0) { const c = r.cur, T = r.turn, fx = []; try { const act = () => ritActive(r, T);
+    if (c.t === "carte" && (c.res || []).length >= CD_N && c.res.every(x => x.km < 300)) fx.push(["marco", act()]);
+    if (c.t === "dessin" && (deltas[T] || 0) > 0 && (DESSIN[c.w] || [])[0] >= 5) fx.push(["picasso", [c.who]]);
+    if (c.t === "piege" && c.boom == null && (c.open || []).length >= 8) fx.push(["demineur", act()]);
+    if (c.t === "fam" && (c.found || []).length >= 8) fx.push(["sondeur", act()]);
+    if (c.t === "qsj" && (c.n || 0) >= 12) fx.push(["qsj12", [c.who]]);
+    if (c.t === "pfc") c.who.forEach((id, k) => { if ((deltas[k ? c.opp : T] || 0) > 0) fx.push(["rocky", [id]]); });
+    if (c.t === "chrono") c.who.forEach((id, k) => { if (c.tg.every((tg, m) => c.times[m] && c.times[m][k] != null && Math.abs(c.times[m][k] - tg) < 0.2)) fx.push(["horloger", [id]]); });
+  } catch (e) {} if (fx.length) r.deck[r.cur.i].fx = fx; }
   const gains = deltas.map((v, i) => v ? `${tTag(r, i)} ${v * m > 0 ? "+" : ""}${fp(v * m)} point${Math.abs(v * m) > 1 ? "s" : ""}` : "").filter(Boolean);
   r.cur.step = "res"; r.cur.msg = msg + (gains.length ? `<br><span class="gain">${gains.join(" · ")}</span>` : "");
   ritStop(); ui.rt = null; ui.ri = {}; ui.du = null;
@@ -7494,7 +7520,7 @@ TroArt.trophy = (emb, metal, stage) => Tro2.trophy(emb, stage, { metal });
 /* ---------- Trophées à vie : bronze, argent, or ----------
    Tout se recalcule à partir des soirées terminées qui comptent (au moins 3 joueurs et 30 min).
    Un trophée est « débloqué ce soir » s'il est atteint avec la soirée et pas sans elle : rien à stocker. */
-const FUN_TITLES = ["L'Ours", "La Merde éternelle", "Le Roi des Poteaux carrés", "Le Bluffeur fou", "Le Black-out", "Dory", "Le Bûcheron", "Le Maudit", "Robespierre", "Le Bouffon des Ténèbres", "Jolly Jumper", "Flash", "Jamy", "Le Gaulois réfractaire", "Le Saumon", "Wanted", "Anton Ego"];
+const FUN_TITLES = ["L'Ours", "La Merde éternelle", "Le Roi des Poteaux carrés", "Le Bluffeur fou", "Le Black-out", "Dory", "Le Bûcheron", "Le Maudit", "Robespierre", "Le Bouffon des Ténèbres", "Jolly Jumper", "Flash", "Jamy", "Le Gaulois réfractaire", "Le Saumon", "Wanted", "Anton Ego", "Excalibur", "Le Kamikaze", "Marco Polo", "Picasso", "Le Démineur", "L'Horloger", "Le Sondeur", "Le Boulet", "Rocky", "Le Mentaliste"];
 const TRO_GAMES = () => GAMES.filter(g => !g.hidden && g.mode !== "team").map(g => g.id);
 const TRO_CARTES = () => GAMES.filter(g => !g.hidden && g.mode !== "team" && !g.mini).map(g => g.id); // jeux de cartes et de dés (pas les mini-jeux)
 const TRO = [
