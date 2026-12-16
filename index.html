@@ -3247,7 +3247,8 @@ async function pfFetch() {
     await pfCheckDead(d.P.map(x => x[1]).filter(x => x && x !== g), seen);
     d.P = (d.P || []).map(x => x[1] && x[1] !== g && pfIsDead(x[1]) ? [x[0]] : x);
     const me = d.P.findIndex(x => x[1] === g);
-    pxImport(d, me < 0 ? null : me, { silent: true, pubT: v.t });
+    const sid = pxImport(d, me < 0 ? null : me, { silent: true, pubT: v.t });
+    if (sid && me >= 0 && typeof pfRetourAdd === "function") pfRetourAdd(sid, d.i, d.c || d.d);
   }
   vu = { [g]: r.st }; try { localStorage.setItem(PF_VU_TS, JSON.stringify(vu)); } catch (e) {}
 }
@@ -3276,7 +3277,7 @@ let pfLastSync = 0, pfLastLearn = 0;
 async function pfSync(learn) {
   if (pfBusy || !FB_FS) return; pfBusy = true; pfLastSync = Date.now();
   if (learn && Date.now() - pfLastLearn < 30 * 60e3) learn = 0;
-  try { if (learn) { pfLastLearn = Date.now(); await pfLearn(); } await pfPublish(); await pfFetch(); await pfResume(); if (learn) await pfCerclesFetch(); } catch (e) {} finally { pfBusy = false; }
+  try { if (learn) { pfLastLearn = Date.now(); await pfLearn(); } await pfPublish(); await pfFetch(); if (typeof pfRetourCheck === "function") pfRetourCheck(); await pfResume(); if (learn) await pfCerclesFetch(); } catch (e) {} finally { pfBusy = false; }
 }
 setTimeout(() => pfSync(1), 4000);
 setInterval(() => pfSync(1), 10 * 60e3);
@@ -3455,6 +3456,60 @@ async function pfDelete() {
     pfSaveMine([]); ui.sheet = null; toast("Ton profil en ligne est effacé."); render();
   } catch (e) { toast("Pas de réseau : rien n'a été effacé, réessaie."); ui.sheet = null; render(); }
 }
+/* ---------- Retour de soirée (2026-12-16) : le joueur scanné revoit sa soirée sur son propre téléphone ----------
+   Quand une soirée comptée chez un autre arrive (pfFetch), on la garde « à montrer » ; à l'ouverture suivante,
+   une fiche montre sa place, ses points, ses titres, le podium, ses trophées débloqués, sa place dans la saison,
+   ses cercles et un bouton pour partager. Pastille rouge sur l'icône tant qu'il ne l'a pas vue. */
+const PF_RET = LS + "-retour"; // {p: [ids de soirée à montrer], v: [ids d'origine déjà vus]}
+function pfRetGet() { try { const r = JSON.parse(localStorage.getItem(PF_RET) || "{}") || {}; return { p: r.p || [], v: r.v || [] }; } catch (e) { return { p: [], v: [] }; } }
+function pfRetSave(r) { r.v = r.v.slice(-300); try { localStorage.setItem(PF_RET, JSON.stringify(r)); } catch (e) {} pfRetBadge(r); }
+function pfRetBadge(r) { try { const n = (r || pfRetGet()).p.length; if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (!n && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {} }
+function pfRetourAdd(sid, src, quand) {
+  const r = pfRetGet(); if (r.v.includes(src)) return;
+  r.v.push(src);
+  // un téléphone qui récupère tout un historique ne montre que les soirées de la dernière semaine
+  if (Date.now() - new Date(quand || 0) > 7 * 864e5) { pfRetSave(r); return; }
+  r.p = r.p.filter(x => state.soirees[x]).concat(sid); pfRetSave(r);
+}
+function pfRetourCheck() {
+  const r = pfRetGet(); r.p = r.p.filter(x => state.soirees[x]);
+  if (!r.p.length) { pfRetSave(r); return; }
+  if (ui.sheet || ui.partieId || ui.endSoiree || document.querySelector(".intro, .tro-rv") || !pxOwner()) return;
+  const sid = r.p.sort((a, b) => String(state.soirees[b].date).localeCompare(String(state.soirees[a].date)))[0];
+  r.p = []; pfRetSave(r); // la plus récente seulement : les autres sont dans l'historique
+  ui.sheet = { step: "px-retour", sid }; render();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pfRetourCheck, 1500); });
+setTimeout(pfRetourCheck, 2500);
+function pfRetourHTML(sh, box, close) {
+  const s = state.soirees[sh.sid], o = pxOwner(); if (!s || !o) return "";
+  const me = o.pid, ids = s.playerIds || [], { pts, gam, cs } = totals(partiesOf(s.id));
+  const board = sortBoard(pts, ids), myPts = pts[me] || 0, rank = 1 + board.filter(([, v]) => v > myPts).length;
+  const tit = (s.titles || []).filter(t => (t.who || []).includes(me));
+  let tro = []; try { tro = troUnlocked(s.id).filter(u => u.who === me); } catch (e) {}
+  let sai = ""; try { const sa = saisonOf(saisonNow());
+    if (s.date && saisonOf(s.date).k === sa.k && soireeCompte(s)) { const d = saisonData(sa.k), m = statMaps(d.ps, d.ss), v = m.pts[me] || 0;
+      const rk = 1 + d.ids.filter(i => (m.pts[i] || 0) > v).length; sai = `<p class="ret-sai">${esc(sa.e)} ${esc(sa.nom)} : <b>${rk}<sup>${rk === 1 ? "er" : "e"}</sup></b> sur ${d.ids.length}, ${v} pts</p>`; } } catch (e) {}
+  const cer = typeof pfMine === "function" ? pfMine() : [];
+  const pod = board.slice(0, 3).map(([id, v], i) => `<li><i>${i + 1}</i><span>${esc(name(id))}</span><b class="num">${v}</b></li>`).join("");
+  return box("Ta soirée", `<h3>Ta soirée du ${esc(fmtDate(s.date))}</h3>
+    <div class="ret-me"><div><b>${rank}<sup>${rank === 1 ? "er" : "e"}</sup></b><span>sur ${ids.length}</span></div><div><b>${myPts}</b><span>points</span></div><div><b>${gam[me] || 0}</b><span>Ténèbres</span></div><div><b>${cs[me] || 0}</b><span>culs secs</span></div></div>
+    ${tit.length ? `<div class="row">${tit.map(t => `<span class="chip on">${esc(t.e || "")} ${esc(t.t)}</span>`).join("")}</div>` : ""}
+    ${tro.length ? `<h4 class="sub">Trophées débloqués</h4><div class="ret-tro">${tro.map(u => { const I = troInfo(u); return `<button class="tro-cell" data-act="tro-show" data-f="${esc(u.f)}" data-k="${u.k}" data-id="${esc(me)}"${u.secret ? ` data-s="1"` : ""} aria-label="Voir la révélation : ${esc(I.name)}">${I.svg}<b>${esc(I.name)}</b><small>Voir la révélation</small></button>`; }).join("")}</div>` : ""}
+    <div class="ret-slot"></div>
+    <h4 class="sub">Le podium</h4><ol class="pf-board">${pod}</ol>
+    ${sai}
+    ${cer.length ? `<div class="pf-list">${cer.map(c => `<button class="btn block" data-act="px-ce-open" data-id="${esc(c.id)}">Ma place dans ${esc(c.n)}</button>`).join("")}</div>` : ""}
+    <button class="btn primary block" data-act="recap" data-id="${esc(s.id)}">📤 Partager ma soirée</button>${close}`);
+}
+(function () {
+  const st = document.createElement("style");
+  st.textContent = `.ret-me{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}.ret-me div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+.ret-me b{display:block;font-family:var(--font-ui);font-size:1.5rem;color:var(--lumiere)}.ret-me span{font-size:.8rem;color:var(--muted)}
+.ret-tro{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0}.ret-sai{margin:8px 0}.ret-slot:empty{display:none}`;
+  document.head.appendChild(st);
+})();
+
 /* ---------- Les membres de mes cercles, proposés quand on crée une soirée (2026-10-23) ----------
    Toucher « Ana · Los Ténébros » crée (ou relie) le joueur avec son profil : la soirée lui arrivera
    sans scanner de QR, même si elle n'a jamais joué sur ce téléphone. */
@@ -4196,7 +4251,7 @@ async function sendRecap(sid, canvas, how) {
   if (how !== "save") {
     try {
       const f = new File([blob], file, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: "Notre soirée Los Ténébros. Joue avec nous : " + PX_SITE }); return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
   }
   // Télécharger (ou partage indisponible ici) : enregistrer l'image
@@ -5831,6 +5886,7 @@ function pxSheet(sh) {
   const box = (label, inner) => `<div class="sheet-bg" data-act="sheet-close"><div class="sheet px" role="dialog" aria-label="${label}">${inner}</div></div>`;
   const close = `<button class="btn ghost block" data-act="sheet-close">Fermer</button>`;
   if (sh.step.startsWith("px-ce-") && typeof pfSheet === "function") return pfSheet(sh, box, close);
+  if (sh.step === "px-retour" && typeof pfRetourHTML === "function") return pfRetourHTML(sh, box, close);
   if (sh.step === "px-who") {
     const all = Object.values(state.players).filter(p => !p.hidden).sort((a, b) => a.name.localeCompare(b.name));
     return box("Qui es-tu ?", `<h3>Qui es-tu ?</h3><p class="muted small">Ce téléphone est à toi : choisis ton nom, ou écris-le.</p>
@@ -5942,7 +5998,7 @@ function pxImport(d, meIdx, opt) {
   });
   // la soirée elle-même est déjà sur ce téléphone (même groupe) : on ne garde que le lien avec le profil, pas de copie
   const orig = state.soirees[d.i];
-  if (orig && !orig.imported) { saveLocal(); writes.forEach(([c, id]) => mark(c, id, "put")); if (!opt.silent) ui.sheet = { step: "px-done" }; render(); return; }
+  if (orig && !orig.imported) { saveLocal(); writes.forEach(([c, id]) => mark(c, id, "put")); if (!opt.silent) ui.sheet = { step: "px-done" }; render(); return null; }
   const M = i => map[i]; const R = o2 => { const r = {}; Object.entries(o2 || {}).forEach(([k, v]) => r[M(+k)] = v); return r; };
   const sid = uid();
   state.soirees[sid] = { id: sid, src: d.i, date: d.d, playerIds: d.P.slice(0, d.n || d.P.length).map((_, i) => M(i)),
@@ -5961,6 +6017,7 @@ function pxImport(d, meIdx, opt) {
   render();
   // une soirée d'une saison déjà couronnée peut changer son palmarès
   if (typeof saisonCeremonie === "function") setTimeout(saisonCeremonie, 600);
+  return sid;
 }
 function pxAddScanned(d) {
   const list = Object.values(state.players);
