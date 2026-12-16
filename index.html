@@ -7219,11 +7219,15 @@ const OBJ = {
 
   // L'Intouchable : un bouclier immaculé, sans une rayure, dans une gloire de lumière
   intouchable(id, st, acc) {
-    return `<circle cx="100" cy="98" r="80" fill="${acc}" opacity=".16"/>${rays(id, 98, 32, .4)}
-      <g filter="url(#${id}d)"><path d="M100 36l48 16v42c0 36-22 58-48 70-26-12-48-34-48-70V52z" fill="url(#${id})" ${SK}/><path d="M100 46l38 13v35c0 29-18 47-38 57-20-10-38-28-38-57V59z" fill="url(#${id}v)" ${SK}/>
-      <path d="M72 62c8-6 18-9 28-10" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <path d="${star(100, 98, 20, 6, 4)}" fill="url(#${id}r)" ${SK}/><circle cx="100" cy="98" r="4" fill="${acc}"/></g>
-      <g filter="url(#${id}d)"><path d="M92 164h16l4 16H88z" fill="url(#${id}c)" ${SK}/><path d="M76 180h48l8 18H68z" fill="url(#${id}c)" ${SK}/></g>`;
+    let w = ""; [1, -1].forEach(sd => { for (let i = 0; i < 8; i++) w += feather(100 + sd * 14, 70, sd * (6 + i * 5), 104 - i * 7, 7, `url(#${id}v)`); });
+    return `<circle cx="100" cy="80" r="80" fill="${acc}" opacity=".2"/>${rays(id, 80, 28, .3)}<g filter="url(#${id}d)">${w}</g>
+      <ellipse cx="100" cy="30" rx="16" ry="4" fill="none" stroke="#ffd36a" stroke-width="3"/>
+      <g filter="url(#${id}d)"><path d="M100 54c-14 0-24 10-26 24-4 30-6 60-12 100h76c-6-40-8-70-12-100-2-14-12-24-26-24z" fill="url(#${id})" ${SK}/>
+      <circle cx="100" cy="44" r="12" fill="url(#${id}r)" ${SK}/><path d="M94 48q6 3 12 0" stroke="rgba(0,0,0,.3)" fill="none"/><path d="M92 42l5 1M108 42l-5 1" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
+      <path d="M86 90c-2 30-4 60-10 88M114 90c2 30 4 60 10 88" stroke="rgba(0,0,0,.2)" fill="none"/>
+      <rect x="97" y="96" width="6" height="86" fill="url(#${id}c)" ${SK}/><path d="M84 96h32l-3 5H87z" fill="url(#${id}v)" ${SK}/><circle cx="100" cy="88" r="4" fill="url(#${id}r)"/>
+      <path d="M88 94c4-6 20-6 24 0" fill="url(#${id}r)" stroke="rgba(0,0,0,.4)"/></g>
+      <g filter="url(#${id}d)"><path d="M62 178h76l6 20H56z" fill="url(#${id}c)" ${SK}/></g>`;
   },
 };
 
@@ -7266,7 +7270,7 @@ const TRO = [
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
   { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
-const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran", "intouchable"]; // secrets pas encore validés par Clément (dessins à voir)
+const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran"]; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
   { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
