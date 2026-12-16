@@ -1,13 +1,14 @@
 /* Los Ténébros : service worker (hors ligne).
    - L'appli (index.html), le manifest et les icônes : cache d'abord, puis mise à jour en arrière-plan
      (la nouvelle version s'affiche à l'ouverture suivante).
-   - Le SDK Firebase (gstatic), les polices Google et les bibliothèques des CDN (three.js) : cache d'abord.
+   - Le SDK Firebase (gstatic) : cache d'abord. Polices et three.js sont servis par le site lui-même (fonts/, lib/).
    - Jamais la base Firestore elle-même (firestore.googleapis.com) : le SDK gère ses écritures en attente.
    Changer VERSION à chaque déploiement qui modifie ce fichier : les anciens caches sont effacés. */
-const VERSION = "lt-2026-12-16-tro18";
+const VERSION = "lt-2026-12-17-normes1";
 const APP = VERSION + "-app";
 const LIBS = "lt-libs-1"; // URLs versionnées (firebasejs/10.12.2, three r128…) : gardées d'une version à l'autre
-const CORE = ["./", "index.html", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png"];
+const CORE = ["./", "index.html", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png", "icon-192.png", "fonts/fonts.css",
+  ...["Barlow-400", "Barlow-500", "Barlow-600", "BarlowCondensed-500", "BarlowCondensed-600", "BarlowCondensed-700", "PirataOne-400"].map(f => "fonts/" + f + "-latin.woff2")]; // polices et three.js hébergés avec l'appli
 const LIB_RE = /^https:\/\/(www\.gstatic\.com\/firebasejs\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/|cdnjs\.cloudflare\.com\/|cdn\.jsdelivr\.net\/|unpkg\.com\/)/;
 
 self.addEventListener("install", e => {
