@@ -5499,6 +5499,7 @@ function ritSave(p) { put("parties", p.id, p); }
 function ritFinish(p, deltas, msg, res) {
   const r = p.rit; const m = ritMult(r);
   deltas.forEach((v, i) => { if (v) r.scores[i] = (r.scores[i] || 0) + v * m; });
+  (r.hist = r.hist || []).push(r.teams.map((_, i) => r.scores[i] || 0)); // scores après chaque carte (trophée La Remontada)
   const mine = (deltas[r.turn] || 0) * m;
   if (r.cur.i >= 0) r.deck[r.cur.i].res = res != null ? res : (mine > 0 ? "+" + fp(mine) : mine < 0 ? fp(mine) : "0");
   const gains = deltas.map((v, i) => v ? `${tTag(r, i)} ${v * m > 0 ? "+" : ""}${fp(v * m)} point${Math.abs(v * m) > 1 ? "s" : ""}` : "").filter(Boolean);
@@ -5767,7 +5768,7 @@ function ritAction(act, el) {
     case "rit-pacte": {
       const ok = el.dataset.ok === "1"; const d = r.teams.map(() => 0);
       if (!ok) return ritFinish(p, d, "🩸 Pacte refusé. Le Diable est déçu.", "refusé");
-      const who = ui.ri.sel1; if (!who) return; ritSips(p, [who], 0, "cs"); d[T] = 3;
+      const who = ui.ri.sel1; if (!who) return; ritSips(p, [who], 0, "cs"); p.gamelles[p.gamelles.length - 1].pacte = 1; d[T] = 3; // compté pour Le Martyr
       ritFinish(p, d, `🩸 ${esc(name(who))} prend le cul sec. Le pacte est scellé.`);
       setTimeout(() => checkLiveTitles(p.soireeId), 400); return;
     }
@@ -6879,26 +6880,403 @@ themeRender = function (id, tier) { if (!CINE[id]) return themeRenderV1(id, tier
 return { fanfare, stopMusic, preloadMusic, themePlay: (id, t) => themePlay(id, t), preloadThemes };
 })();
 
+/* ---------- Trophées : un objet dessiné par famille (16/12/2026), bronze = l'objet, argent = enrichi, or = forme ultime ---------- */
+const Tro2 = (function () {
+const MET = {
+  bronze: ["#2e1406", "#7a4019", "#c98348", "#ffd3a0", "#9c5a28", "#3e1d0a", "#241004"],
+  argent: ["#20242b", "#5f6877", "#bfc7d2", "#ffffff", "#8f99a8", "#323843", "#181b21"],
+  or: ["#3e2603", "#9a6c0a", "#eec055", "#fff6c8", "#cf9a22", "#553505", "#2e1c02"],
+  obs: ["#050101", "#2a0606", "#7a1414", "#ff8a6a", "#5a0c0c", "#120202", "#000"]
+};
+let U = 0;
+const f = x => (+x).toFixed(1);
+const SK = 'stroke="rgba(0,0,0,.5)" stroke-width=".8"';
+function grads(m, acc) {
+  const id = "n" + (++U), s = MET[m];
+  return { id, ink: s[6], defs: `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${s[1]}"/><stop offset=".28" stop-color="${s[3]}"/><stop offset=".5" stop-color="${s[2]}"/><stop offset=".72" stop-color="${s[4]}"/><stop offset="1" stop-color="${s[0]}"/></linearGradient>
+  <linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s[3]}"/><stop offset=".45" stop-color="${s[2]}"/><stop offset="1" stop-color="${s[5]}"/></linearGradient>
+  <radialGradient id="${id}r" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${s[3]}"/><stop offset=".45" stop-color="${s[2]}"/><stop offset="1" stop-color="${s[0]}"/></radialGradient>
+  <linearGradient id="${id}c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${s[0]}"/><stop offset=".22" stop-color="${s[2]}"/><stop offset=".38" stop-color="${s[3]}"/><stop offset=".6" stop-color="${s[2]}"/><stop offset=".85" stop-color="${s[1]}"/><stop offset="1" stop-color="${s[0]}"/></linearGradient>
+  <linearGradient id="${id}st" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0605"/><stop offset=".3" stop-color="#2e2220"/><stop offset=".45" stop-color="#4a3a36"/><stop offset=".7" stop-color="#1a1210"/><stop offset="1" stop-color="#070404"/></linearGradient>
+  <radialGradient id="${id}a" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="${acc}" stop-opacity=".55"/><stop offset=".6" stop-color="${acc}" stop-opacity=".12"/><stop offset="1" stop-color="${acc}" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${id}x" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${s[2]}"/><stop offset=".55" stop-color="${s[3]}"/><stop offset="1" stop-color="${acc}"/></linearGradient>
+  <filter id="${id}d" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#000" flood-opacity=".6"/></filter>` };
+}
+function star(cx, cy, r1, r2, n) { let d = ""; for (let i = 0; i < n * 2; i++) { const a = Math.PI / n * i - Math.PI / 2, r = i % 2 ? r2 : r1; d += (i ? "L" : "M") + f(cx + r * Math.cos(a)) + " " + f(cy + r * Math.sin(a)); } return d + "Z"; }
+function rays(id, cy, n, op) { let d = ""; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, L = i % 2 ? 80 : 98, w = i % 2 ? .03 : .045; d += `M100 ${cy}L${f(100 + L * Math.cos(a - w))} ${f(cy + L * Math.sin(a - w))}L${f(100 + L * Math.cos(a + w))} ${f(cy + L * Math.sin(a + w))}Z`; } return `<path d="${d}" fill="url(#${id})" opacity="${op}"/>`; }
+function skull(id, x, y, sc, eye) {
+  return `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M0-14c-9 0-14 6-14 13 0 5 3 8 5 9v5h18v-5c2-1 5-4 5-9 0-7-5-13-14-13z" fill="url(#${id}r)" ${SK}/><circle cx="-5" cy="-1" r="3.6" fill="${eye || "#120807"}"/><circle cx="5" cy="-1" r="3.6" fill="${eye || "#120807"}"/><path d="M0 4l-2 3h4z" fill="#120807"/><path d="M-5 10v3M-1.7 10v3M1.7 10v3M5 10v3" stroke="#120807" stroke-width="1.1"/></g>`;
+}
+function crownS(id, x, y, sc) {
+  return `<g transform="translate(${x} ${y}) scale(${sc})" filter="url(#${id}d)"><path d="M-14 6l-3-16 9 8 8-12 8 12 9-8-3 16z" fill="url(#${id}v)" ${SK}/><rect x="-15" y="5" width="30" height="5" rx="1.5" fill="url(#${id}c)" ${SK}/><circle cx="0" cy="7.5" r="1.8" fill="#b0141c"/></g>`;
+}
+function gem(id, x, y, r, col) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="url(#${id})" stroke-width="1.6"/><circle cx="${f(x - r * .3)}" cy="${f(y - r * .3)}" r="${f(r * .3)}" fill="#fff" opacity=".7"/>`; }
+function laurelArc(id, cx, cy, R, a0, a1, n, side) {
+  let o = ""; for (let i = 0; i < n; i++) { const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180, x = cx + side * R * Math.sin(a), y = cy - R * Math.cos(a), rot = side * a * 180 / Math.PI;
+    [-1, 1].forEach(k => { o += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot + k * 40)})"><path d="M0 0C3-2 3-6 0-9C-3-6-3-2 0 0z" fill="url(#${id}v)" stroke="rgba(0,0,0,.4)" stroke-width=".5"/></g>`; }); }
+  return o;
+}
+function feather(x, y, ang, L, w, fill) { return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})"><path d="M0 0C${w} ${f(-L * .3)} ${f(w * 1.1)} ${f(-L * .7)} 0 ${f(-L)}C${f(-w * .9)} ${f(-L * .7)} ${-w} ${f(-L * .3)} 0 0z" fill="${fill}" stroke="rgba(0,0,0,.45)" stroke-width=".7"/><path d="M0-2V${f(-L * .9)}" stroke="rgba(0,0,0,.3)" stroke-width=".5"/></g>`; }
+function fan(ox, oy, n, L, a0, a1, w, fill) { let o = ""; [1, -1].forEach(s => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / Math.max(1, n - 1), ll = L * (.7 + .3 * Math.sin((i + .5) / n * Math.PI)); o += feather(ox + s * 5, oy, s * a, ll, w, fill); } }); return o; }
+
+/* --------- un objet par famille : st = 1 bronze, 2 argent, 3 or --------- */
+const OBJ = {
+  // Le Revenant : un sablier, des ailes de chauve-souris (Vampire), un crâne aux yeux spectraux (Immortel)
+  rev(id, st, acc) {
+    let o = "";
+    if (st >= 2) [1, -1].forEach(s => { o += `<g transform="translate(100 0) scale(${s} 1)" filter="url(#${id}d)"><path d="M30 98C40 76 58 62 82 52 78 66 80 74 84 84 76 82 70 86 68 94 62 88 54 88 50 96 46 92 38 92 30 102Z" fill="url(#${id}v)" ${SK}/><path d="M34 98L80 56M52 94L80 62M68 92L82 70" stroke="rgba(0,0,0,.35)" stroke-width=".7"/></g>`; });
+    o += `<g filter="url(#${id}d)"><rect x="64" y="46" width="7" height="132" fill="url(#${id}c)" ${SK}/><rect x="129" y="46" width="7" height="132" fill="url(#${id}c)" ${SK}/>
+      <ellipse cx="67.5" cy="112" rx="6" ry="3.5" fill="url(#${id}c)"/><ellipse cx="132.5" cy="112" rx="6" ry="3.5" fill="url(#${id}c)"/>
+      <path d="M76 50C76 90 95 100 95 112C95 124 76 134 76 174H124C124 134 105 124 105 112C105 100 124 90 124 50Z" fill="rgba(210,235,255,.13)" stroke="rgba(255,255,255,.5)" stroke-width="1.2"/>
+      <path d="M81 76C83 94 97 103 98 111H102C103 103 117 94 119 76Z" fill="${st === 3 ? acc : "#d9b77a"}" opacity=".85"/><path d="M100 111V150" stroke="${st === 3 ? acc : "#d9b77a"}" stroke-width="1.2"/>
+      <path d="M79 174C85 154 96 149 100 142C104 149 115 154 121 174Z" fill="${st === 3 ? acc : "#d9b77a"}" opacity=".9"/>
+      <path d="M80 56C80 80 88 92 93 100" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" fill="none"/>
+      <rect x="58" y="36" width="84" height="11" rx="3" fill="url(#${id}c)" ${SK}/><rect x="58" y="176" width="84" height="11" rx="3" fill="url(#${id}c)" ${SK}/>
+      <circle cx="63" cy="32" r="4.5" fill="url(#${id}r)"/><circle cx="137" cy="32" r="4.5" fill="url(#${id}r)"/><path d="M84 187h32l6 11h-44z" fill="url(#${id}c)" ${SK}/></g>`;
+    if (st >= 3) o += `<path d="M76 28c-12-8-2-18-10-26M124 28c12-8 2-18 10-26M100 10c-6-6 2-10-2-16" stroke="${acc}" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/>` + skull(id, 100, 22, 1.05, acc);
+    else if (st === 2) o += `<path d="M100 36l-6-10h12z" fill="url(#${id}v)" ${SK}/>`;
+    return o;
+  },
+
+  // Le Roi des Ténèbres : un trône gothique ; drapé de sang (Prince) ; ailes noires et couronne (Roi)
+  roi(id, st, acc) {
+    let o = "";
+    if (st >= 3) for (let i = 0; i < 11; i++) { const a = 8 + i * 9.5; o += feather(88, 100, -a, 70 - i * 2, 6, "#1d0b0b"); o += feather(112, 100, a, 70 - i * 2, 6, "#1d0b0b"); }
+    o += `<g filter="url(#${id}d)"><path d="M66 146V64l8-18 8 16 9-26 9-22 9 22 9 26 8-16 8 18v82z" fill="url(#${id}v)" ${SK}/>
+      <path d="M76 140V70l6-10 6 10 6-20 6-14 6 14 6 20 6-10 6 10v70z" fill="#0d0606" stroke="url(#${id}c)" stroke-width="1.4"/>
+      <path d="M86 104l-2-12 7 6 9-11 9 11 7-6-2 12z" fill="${st >= 2 ? acc : `url(#${id}v)`}" opacity=".9"/>`;
+    if (st >= 2) o += `<path d="M70 66c10 26 50 26 60 0v26c-10 16-50 16-60 0z" fill="${acc}" opacity=".88" ${SK}/><path d="M80 84c6 8 34 8 40 0" stroke="rgba(0,0,0,.35)" fill="none"/>`;
+    o += `<rect x="50" y="114" width="18" height="8" rx="3" fill="url(#${id}c)" ${SK}/><rect x="132" y="114" width="18" height="8" rx="3" fill="url(#${id}c)" ${SK}/>
+      <rect x="53" y="122" width="7" height="20" fill="url(#${id}c)"/><rect x="140" y="122" width="7" height="20" fill="url(#${id}c)"/>
+      <rect x="56" y="140" width="88" height="11" rx="2" fill="url(#${id}c)" ${SK}/><rect x="62" y="151" width="76" height="36" fill="url(#${id})" ${SK}/>
+      <rect x="70" y="157" width="60" height="24" fill="#0d0606" stroke="url(#${id}c)"/><path d="${star(100, 169, 8, 3.4, 5)}" fill="url(#${id}v)" opacity=".8"/>
+      <circle cx="66" cy="192" r="6" fill="url(#${id}r)" ${SK}/><circle cx="134" cy="192" r="6" fill="url(#${id}r)" ${SK}/></g>`;
+    if (st >= 2) o += `<circle cx="100" cy="14" r="4" fill="url(#${id}r)"/><circle cx="82" cy="38" r="3" fill="url(#${id}r)"/><circle cx="118" cy="38" r="3" fill="url(#${id}r)"/>`;
+    if (st >= 3) o += crownS(id, 100, 132, 1.1) + gem(id, 100, 52, 3.5, acc);
+    return o;
+  },
+
+  // Le Gouffre : un tonneau ; robinet qui verse dans une chope (Tonneau) ; tonneau éventré par un tourbillon (Gouffre)
+  gou(id, st, acc) {
+    const hw = y => 36 + 5 * Math.sin(Math.PI * (y - 70) / 100);
+    let o = `<g filter="url(#${id}d)"><path d="M72 170l-6 28h68l-6-28z" fill="url(#${id}c)" ${SK}/>
+      <path d="M64 70C56 100 56 140 64 170H136C144 140 144 100 136 70Z" fill="url(#${id}c)" ${SK}/>`;
+    [80, 90, 100, 110, 120].forEach(x => { const k = (x - 100) / 36; o += `<path d="M${x} 72C${f(x + k * 9)} 100 ${f(x + k * 9)} 140 ${x} 168" stroke="rgba(0,0,0,.28)" stroke-width=".9" fill="none"/>`; });
+    [80, 96, 144, 160].forEach(y => { const w = hw(y); o += `<rect x="${f(100 - w - 1)}" y="${y}" width="${f(2 * w + 2)}" height="5" rx="1" fill="url(#${id}v)" ${SK}/>`; });
+    o += `<ellipse cx="100" cy="70" rx="36" ry="7" fill="url(#${id}v)" ${SK}/>`;
+    if (st < 3) o += `<ellipse cx="100" cy="70" rx="29" ry="5" fill="none" stroke="rgba(0,0,0,.3)"/><circle cx="100" cy="70" r="3" fill="url(#${id}r)"/>`;
+    else o += `<ellipse cx="100" cy="70" rx="31" ry="5.5" fill="#100606"/><path d="M100 70c-20-6-20-26 0-32 22-6 26 16 8 20-12 2-12-10-4-12" stroke="${acc}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M76 72c-4 10 0 16-2 24M124 72c3 8 0 14 2 22" stroke="${acc}" stroke-width="3" opacity=".8" fill="none" stroke-linecap="round"/>`;
+    o += `</g>`;
+    if (st >= 2) o += `<g filter="url(#${id}d)"><rect x="134" y="146" width="14" height="5" fill="url(#${id}c)" ${SK}/><rect x="143" y="140" width="4" height="7" fill="url(#${id}c)"/>
+      <path d="M147 152c1 8 1 14 0 22" stroke="${acc}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M138 176h20v20h-20z" fill="url(#${id}v)" ${SK}/><path d="M158 180c7 0 7 12 0 12" stroke="url(#${id}c)" stroke-width="3" fill="none"/><path d="M137 176c3-4 7-4 10-1 3-3 8-3 12 1z" fill="#f1e6c8"/></g>`;
+    if (st >= 3) o += gem(id, 100, 121, 4.5, acc);
+    return o;
+  },
+
+  // Le Léviathan : un trident ; le serpent monte plus haut à chaque stade, tentacules au Kraken
+  lev(id, st, acc) {
+    const P = ["M52 196C40 176 150 180 140 160C134 148 112 150 112 138",
+      "M52 196C34 172 156 176 142 152C130 132 66 146 62 124C58 104 118 108 122 94",
+      "M52 196C30 172 160 176 146 150C132 126 60 144 58 120C56 96 140 104 142 80C144 62 118 62 116 50"][st - 1];
+    const H = [[112, 138, -70], [122, 94, -40], [116, 50, -80]][st - 1];
+    let o = `<g filter="url(#${id}d)"><rect x="97" y="42" width="6" height="152" fill="url(#${id}c)" ${SK}/>
+      <path d="M100 8l5 16h-3v20h-4V24h-3z" fill="url(#${id}v)" ${SK}/>
+      <path d="M72 20l4 12h-2v12c0 8 6 12 14 12h24c8 0 14-4 14-12V32h-2l4-12 4 12h-2v12c0 12-8 18-20 18H88c-12 0-20-6-20-18V32h-2z" fill="url(#${id}v)" ${SK}/></g>`;
+    if (st >= 2) o += `<path d="M66 196c-12-18-34-16-30-36 2-10 13-8 11 1M134 196c12-18 34-16 30-36-2-10-13-8-11 1" stroke="${st === 3 ? acc : `url(#${id}c)`}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    o += `<g filter="url(#${id}d)"><path d="${P}" stroke="url(#${id}c)" stroke-width="11" fill="none" stroke-linecap="round"/><path d="${P}" stroke="rgba(0,0,0,.35)" stroke-width="10" stroke-dasharray="2 4" fill="none"/><path d="${P}" stroke="#fff" stroke-opacity=".25" stroke-width="2" fill="none"/>
+      <g transform="translate(${H[0]} ${H[1]}) rotate(${H[2]})"><path d="M-2-7c10-3 20-1 25 5l-8 2 8 3c-5 5-15 7-25 4z" fill="url(#${id}v)" ${SK}/><circle cx="6" cy="-2" r="1.8" fill="${acc}"/>${st >= 2 ? `<path d="M-2-7l3-6 3 5 3-6 3 6" fill="url(#${id}v)" ${SK}/>` : ""}</g></g>`;
+    o += `<path d="M36 198c8-8 16-8 24 0s16 8 24 0 16-8 24 0 16 8 24 0 16-8 24 0v2H36z" fill="${acc}" opacity=".75"/>`;
+    if (st >= 3) o += gem(id, 100, 54, 3.5, acc);
+    return o;
+  },
+
+  // Le Grimoire : un livre ouvert sur un lutrin ; étoile et fermoirs (Mage) ; cercle arcanique (Archimage)
+  gri(id, st, acc) {
+    let o = "";
+    if (st >= 3) o += `<ellipse cx="100" cy="92" rx="74" ry="74" fill="none" stroke="${acc}" stroke-width="1.6" stroke-dasharray="3 5" opacity=".8"/><circle cx="100" cy="92" r="64" fill="none" stroke="${acc}" stroke-width=".8" opacity=".6"/><path d="${star(100, 92, 64, 64, 7)}" fill="none" stroke="${acc}" stroke-width=".7" opacity=".45"/>`;
+    o += `<g filter="url(#${id}d)"><rect x="96" y="132" width="8" height="56" fill="url(#${id}c)" ${SK}/><path d="M78 188h44l6 10H72z" fill="url(#${id}c)" ${SK}/>
+      <path d="M52 136L148 136 140 122 60 122Z" fill="url(#${id})" ${SK}/>
+      <path d="M100 126C84 116 68 116 50 124L56 70C72 62 88 64 100 74Z" fill="#3a1f14" ${SK}/><path d="M100 126C116 116 132 116 150 124L144 70C128 62 112 64 100 74Z" fill="#3a1f14" ${SK}/>
+      <path d="M100 122C86 113 72 113 56 119L61 72C75 66 88 68 100 77Z" fill="url(#${id}v)" ${SK}/><path d="M100 122C114 113 128 113 144 119L139 72C125 66 112 68 100 77Z" fill="url(#${id}v)" ${SK}/>`;
+    for (let i = 0; i < 6; i++) { const y = 84 + i * 6; o += `<path d="M65 ${y + 2 - i * .4}C75 ${y - 2} 85 ${y - 1} 94 ${y + 3}M106 ${y + 3}C115 ${y - 1} 125 ${y - 2} 135 ${y + 2 - i * .4}" stroke="rgba(0,0,0,.32)" stroke-width=".9" fill="none"/>`; }
+    o += `<path d="M100 77V122" stroke="rgba(0,0,0,.45)" stroke-width="1.2"/></g>`;
+    if (st >= 2) o += `<g filter="url(#${id}d)"><path d="${star(100, 44, st === 3 ? 16 : 11, st === 3 ? 6 : 4.4, st === 3 ? 8 : 4)}" fill="url(#${id}r)" ${SK}/></g><rect x="45" y="94" width="8" height="12" rx="2" fill="url(#${id}c)"/><rect x="147" y="94" width="8" height="12" rx="2" fill="url(#${id}c)"/>`;
+    if (st >= 3) o += gem(id, 100, 44, 3.5, acc) + [[40, 60], [160, 60], [34, 120], [166, 120]].map(([x, y]) => `<path d="${star(x, y, 5, 1.6, 4)}" fill="${acc}"/>`).join("");
+    return o;
+  },
+
+  // Joueur du mois : la lune sur un astrolabe ; croissant, pleine lune, lune de sang
+  moi(id, st, acc) {
+    let o = "";
+    if (st >= 2) o += `<g fill="none" stroke="url(#${id}c)" stroke-width="3" filter="url(#${id}d)"><ellipse cx="100" cy="96" rx="52" ry="16" transform="rotate(-22 100 96)"/><ellipse cx="100" cy="96" rx="16" ry="52" transform="rotate(-22 100 96)"/></g>`;
+    o += `<g filter="url(#${id}d)"><path d="M48 96a52 52 0 0 0 104 0" stroke="url(#${id}c)" stroke-width="5" fill="none"/><rect x="96" y="148" width="8" height="40" fill="url(#${id}c)" ${SK}/><path d="M80 188h40l6 10H74z" fill="url(#${id}c)" ${SK}/>
+      <circle cx="48" cy="96" r="4" fill="url(#${id}r)"/><circle cx="152" cy="96" r="4" fill="url(#${id}r)"/>`;
+    if (st === 1) o += `<path fill-rule="evenodd" d="M70 96a30 30 0 1 0 60 0a30 30 0 1 0-60 0zM84 88a28 28 0 1 0 56 0a28 28 0 1 0-56 0z" fill="url(#${id}r)" ${SK}/>`;
+    else { const c = st === 3 ? acc : null;
+      o += `<circle cx="100" cy="96" r="32" fill="${c || `url(#${id}r)`}" ${SK}/>${st === 3 ? `<circle cx="100" cy="96" r="32" fill="url(#${id}r)" opacity=".35"/>` : ""}
+        <g fill="rgba(0,0,0,.22)"><circle cx="90" cy="86" r="6"/><circle cx="112" cy="104" r="8"/><circle cx="104" cy="80" r="3.5"/><circle cx="88" cy="108" r="4"/></g>`; }
+    o += `</g>`;
+    if (st >= 2) o += `<path d="${star(100, 40, 9, 3.4, 4)}" fill="url(#${id}r)" ${SK}/>`;
+    if (st >= 3) o += [[40, 40], [160, 46], [30, 140], [170, 136], [150, 20]].map(([x, y], i) => `<path d="${star(x, y, i % 2 ? 4 : 6, 1.5, 4)}" fill="${acc}"/>`).join("") + gem(id, 100, 152, 3.5, acc);
+    return o;
+  },
+
+  // Le Duelliste (Rituel) : une épée plantée dans un rocher ; bouclier (Chevalier) ; flammes et couronne (Champion de l'arène)
+  due(id, st, acc) {
+    let o = "";
+    if (st >= 2) o += `<g filter="url(#${id}d)"><path d="M100 70l34 12v34c0 24-18 38-34 46-16-8-34-22-34-46V82z" fill="url(#${id}v)" ${SK}/><path d="M100 78l27 10v28c0 19-14 30-27 37-13-7-27-18-27-37V88z" fill="${acc}" opacity=".85"/></g>`;
+    if (st >= 3) o += `<path d="M78 40c-6-12 4-18-2-30 8 6 10 14 8 22M122 40c6-12-4-18 2-30-8 6-10 14-8 22" stroke="${acc}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    o += `<g filter="url(#${id}d)"><path d="M96 30l4-12 4 12v120h-8z" fill="url(#${id}c)" ${SK}/><path d="M100 22v124" stroke="rgba(0,0,0,.3)"/>
+      <path d="M76 ${st >= 2 ? 52 : 54}h48l-4 6H80z" fill="url(#${id}v)" ${SK}/><rect x="96.5" y="58" width="7" height="0" fill="none"/>
+      <path d="M58 198c-2-22 10-40 26-46 10-4 22-4 32 0 16 6 28 24 26 46z" fill="#3b3330" stroke="#1a1514" stroke-width="1"/><path d="M70 176c8-6 16-8 22-6M118 168c8 2 14 8 16 16" stroke="#5a4e48" stroke-width="2" fill="none"/>
+      <rect x="97" y="36" width="6" height="16" fill="#3a1f14"/><circle cx="100" cy="32" r="5" fill="url(#${id}r)" ${SK}/></g>`;
+    o = o.replace('<rect x="97" y="36"', '<rect x="97" y="36"');
+    if (st >= 3) o += crownS(id, 100, 18, .9) + gem(id, 100, 55, 2.6, acc);
+    return o;
+  },
+
+  // Le Martyr (Pactes scellés) : un calice ; il déborde de sang et s'entoure d'épines (Martyr) ; auréole et ailes (Saint)
+  mar(id, st, acc) {
+    let o = "";
+    if (st >= 3) o += fan(100, 120, 10, 62, 30, 110, 5.5, `url(#${id}v)`) + `<ellipse cx="100" cy="40" rx="30" ry="7" fill="none" stroke="url(#${id}c)" stroke-width="4" filter="url(#${id}d)"/>`;
+    o += `<g filter="url(#${id}d)"><path d="M62 70h76c0 36-14 58-38 62-24-4-38-26-38-62z" fill="url(#${id})" ${SK}/><ellipse cx="100" cy="70" rx="38" ry="7" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="70" rx="33" ry="5" fill="${acc}"/>
+      <path d="M92 132h16v8c0 6 4 10 4 22h-24c0-12 4-16 4-22z" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="150" rx="9" ry="4" fill="url(#${id}c)"/>
+      <path d="M72 198c0-14 12-26 28-26s28 12 28 26z" fill="url(#${id}v)" ${SK}/><path d="M74 86c2 14 8 26 16 32" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none"/></g>`;
+    if (st >= 2) o += `<path d="M118 72c4 10 2 18 4 26 1 6 6 8 4 14-2 4-8 2-8-4" fill="${acc}" stroke="${acc}" stroke-width="2"/><path d="M76 74c-2 6 0 10-2 14" stroke="${acc}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M58 104c10 6 20 2 30 8s22 2 30-4 18-2 26 4" stroke="#2a1a12" stroke-width="2.4" fill="none"/>${[64, 80, 96, 112, 128, 140].map((x, i) => `<path d="M${x} ${106 + (i % 2) * 3}l-3-6 6 2z" fill="#2a1a12"/>`).join("")}`;
+    if (st >= 3) o += gem(id, 100, 100, 4, acc);
+    return o;
+  },
+
+  // ---- refontes du 16/12 au soir ----
+  // Phénix héraldique : l'œuf dans les braises (Étincelle), l'oiseau qui s'éveille (Flambeau), l'envol ailes dressées (Phénix)
+  phx(id, st, acc) {
+    let o = "";
+    if (st === 3) o += `<circle cx="100" cy="88" r="46" fill="${acc}" opacity=".18"/>`;
+    const fl = h => `<path d="M68 148c-2-${h * .5}c 10-${h * .7} 6-${h}c 8 ${h * .3} 12 ${h * .5} 14 ${h * .7} 2-${h * .6} 8-${h * .9} 6-${h * 1.2} 10 ${h * .4} 14 ${h * .8} 12 ${h * 1.1} 4-${h * .3} 8-${h * .5} 8-${h * .8} 8 ${h * .5} 10 ${h * .8} 4 ${h * 1.1}z" fill="${acc}" opacity=".9"/>`;
+    o += `<path d="M70 150c-4-12 6-18 4-30 8 6 10 14 12 22 2-14 8-20 6-34 10 10 14 22 12 32 4-6 8-12 8-20 8 8 12 18 8 30z" fill="${acc}" opacity="${st === 1 ? .95 : .8}"/><path d="M84 150c0-8 6-10 6-18 6 6 6 12 6 18zM104 150c0-6 4-10 4-16 6 6 6 12 4 16z" fill="#ffe2a0" opacity=".8"/>`;
+    if (st === 1) o += `<g filter="url(#${id}d)"><ellipse cx="100" cy="122" rx="17" ry="23" fill="url(#${id}r)" ${SK}/><path d="M92 108l5 7-3 6 6 5-2 8" stroke="${acc}" stroke-width="1.8" fill="none"/><path d="M90 112c2-6 6-9 10-10" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none"/></g>`;
+    else {
+      const n = st === 3 ? 8 : 6, a0 = st === 3 ? 10 : 6, da = st === 3 ? 7.5 : 5.5, L0 = st === 3 ? 92 : 80;
+      let w = ""; [1, -1].forEach(sd => { for (let i = n - 1; i >= 0; i--) w += feather(100 + sd * 9, 102, sd * (a0 + i * da), L0 - i * (st === 3 ? 6 : 5), 6.5, st === 3 ? `url(#${id}x)` : `url(#${id}v)`);
+        for (let i = 0; i < 5; i++) w += feather(100 + sd * 8, 104, sd * (24 + i * 11), 30 - i * 2, 6, `url(#${id}c)`); });
+      o += `<g filter="url(#${id}d)">${w}</g>`;
+      o += `<g filter="url(#${id}d)"><path d="M100 140c-8 8-18 10-26 6 6-2 10-6 12-10M100 140c8 10 20 12 30 6-8-2-12-6-14-10M100 140c0 10-4 16-10 20" stroke="${st === 3 ? acc : `url(#${id}v)`}" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M100 76c8 6 12 20 10 38-1 12-4 20-10 28-6-8-9-16-10-28-2-18 2-32 10-38z" fill="url(#${id}v)" ${SK}/><path d="M94 96c4 4 8 4 12 0M93 106c5 4 9 4 14 0M94 116c4 4 8 4 12 0" stroke="rgba(0,0,0,.3)" fill="none"/>
+        <path d="M100 78c-2-8 0-16 6-20 6-3 12 0 12 5l8 4-9 1c-2 4-6 6-10 6z" fill="url(#${id}r)" ${SK}/><circle cx="110" cy="62" r="1.5" fill="${st === 3 ? acc : "#120807"}"/>
+        <path d="M104 58c-6-8-4-16 2-20M106 57c0-8 4-14 10-16M108 58c4-6 10-8 16-7" stroke="${st === 3 ? acc : `url(#${id})`}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+    }
+    o += `<g filter="url(#${id}d)"><path d="M64 150h72c-2 14-16 22-36 22s-34-8-36-22z" fill="url(#${id})" ${SK}/><rect x="60" y="146" width="80" height="6" rx="2" fill="url(#${id}c)" ${SK}/>
+      <path d="M90 171h20l3 17h-26z" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="176" rx="12" ry="3.5" fill="url(#${id}c)" ${SK}/><path d="M80 188h40l6 10H74z" fill="url(#${id}c)" ${SK}/></g>`;
+    if (st >= 3) o += gem(id, 100, 160, 4, acc);
+    return o;
+  },
+
+  // Conquérant A : l'enseigne romaine. Glaive et petit étendard (Gladiateur), étendard SPQR (Centurion), aigle d'or couronné de laurier (Empereur)
+  con(id, st, acc) {
+    let o = `<g filter="url(#${id}d)"><rect x="97" y="${st === 1 ? 70 : 40}" width="6" height="${st === 1 ? 128 : 158}" fill="url(#${id}c)" ${SK}/></g>`;
+    if (st === 1) o += `<g filter="url(#${id}d)"><path d="M100 22l5 12v36h-10V34z" fill="url(#${id}c)" ${SK}/><rect x="86" y="68" width="28" height="5" rx="2" fill="url(#${id}v)" ${SK}/><path d="M103 78h36l-8 14 8 14h-36z" fill="${acc}" ${SK}/><circle cx="100" cy="150" r="22" fill="url(#${id})" ${SK}/><circle cx="100" cy="150" r="7" fill="url(#${id}r)" ${SK}/></g>`;
+    else {
+      o += `<g filter="url(#${id}d)"><path d="M62 92h76v4H62z" fill="url(#${id}c)" ${SK}/><path d="M66 96h68v52l-34 14-34-14z" fill="${acc}" ${SK}/><path d="M70 100h60v44l-30 12-30-12z" fill="none" stroke="url(#${id}c)" stroke-width="2"/>
+        <text x="100" y="130" text-anchor="middle" font-family="Georgia,serif" font-size="17" font-weight="700" fill="url(#${id}v)" letter-spacing="1">SPQR</text>
+        ${[70, 86, 114, 130].map(x => `<path d="M${x} 148l2 10h-4z" fill="url(#${id}v)"/>`).join("")}<circle cx="100" cy="176" r="6" fill="url(#${id}r)"/><circle cx="100" cy="188" r="5" fill="url(#${id}r)"/></g>`;
+      if (st === 2) o += `<g filter="url(#${id}d)"><path d="M100 26l6 14-6 6-6-6z" fill="url(#${id}v)" ${SK}/>${laurelArc(id, 100, 78, 22, -150, -30, 6, 1)}${laurelArc(id, 100, 78, 22, -150, -30, 6, -1)}</g>`;
+      else { let w = ""; [1, -1].forEach(sd => { for (let i = 0; i < 7; i++) w += feather(100 + sd * 6, 66, sd * (40 + i * 10), 50 - i * 4, 5, `url(#${id}v)`); });
+        o += `<g filter="url(#${id}d)">${w}<path d="M100 48c8 2 10 10 8 20-2 6-4 10-8 14-4-4-6-8-8-14-2-10 0-18 8-20z" fill="url(#${id}r)" ${SK}/><path d="M100 50c4-8 12-10 16-6l-6 4c-2 4-6 6-10 6z" fill="url(#${id}r)" ${SK}/><circle cx="107" cy="47" r="1.3" fill="${acc}"/>
+          <path d="M84 84h32v6H84z" fill="url(#${id}c)" ${SK}/></g><g filter="url(#${id}d)">${laurelArc(id, 100, 46, 16, -140, -40, 5, 1)}${laurelArc(id, 100, 46, 16, -140, -40, 5, -1)}</g>` + gem(id, 100, 152, 3, acc); }
+    }
+    return o;
+  },
+
+  // Catacombes, plus sérieux : stèle (Fossoyeur), mausolée (Profanateur), mausolée à flèche et grille (Seigneur)
+  cat(id, st, acc) {
+    const sk = (x, y, sc) => `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M0-15c-10 0-15 7-15 15 0 6 3 9 5 10l1 6h18l1-6c2-1 5-4 5-10 0-8-5-15-15-15z" fill="url(#${id}v)" ${SK}/><path d="M-9 0c0-4 3-5 5-5s3 2 3 4-2 4-4 4-4-1-4-3zM9 0c0-4-3-5-5-5s-3 2-3 4 2 4 4 4 4-1 4-3z" fill="#120807"/><path d="M0 4l-2 4h4z" fill="#120807"/><path d="M-6 12h12M-4 12v4M0 12v4M4 12v4" stroke="#120807" stroke-width=".9"/></g>`;
+    let o = "";
+    if (st === 1) o += `<g filter="url(#${id}d)"><path d="M70 198V90c0-22 14-36 30-36s30 14 30 36v108z" fill="url(#${id}v)" ${SK}/><path d="M78 198V94c0-18 10-30 22-30s22 12 22 30v104" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.4"/>
+      ${sk(100, 106, 1.2)}<path d="M84 144h32M88 152h24M86 160h28" stroke="rgba(0,0,0,.32)" stroke-width="1.4"/><text x="100" y="180" font-family="Georgia,serif" font-size="9" text-anchor="middle" fill="rgba(0,0,0,.45)" letter-spacing="1.2">R.I.P.</text></g>`;
+    else {
+      if (st === 3) o += `<g filter="url(#${id}d)"><path d="M100 4l8 26h-16z" fill="url(#${id}v)" ${SK}/><path d="M84 52l16-26 16 26z" fill="url(#${id})" ${SK}/><circle cx="100" cy="4" r="3" fill="url(#${id}r)"/></g>`;
+      o += `<g filter="url(#${id}d)"><path d="M56 82L100 50 144 82z" fill="url(#${id})" ${SK}/><path d="M68 78L100 56 132 78z" fill="none" stroke="rgba(0,0,0,.3)"/>${sk(100, 70, .45)}
+        <rect x="52" y="82" width="96" height="8" fill="url(#${id}c)" ${SK}/>
+        ${[62, 78, 122, 138].map(x => `<rect x="${x - 5}" y="90" width="10" height="92" fill="url(#${id}c)" ${SK}/><rect x="${x - 7}" y="88" width="14" height="5" fill="url(#${id}v)"/>`).join("")}
+        <rect x="88" y="90" width="24" height="92" fill="#0d0606"/><path d="M88 182V112a12 12 0 0 1 24 0v70z" fill="#0d0606" stroke="url(#${id}c)" stroke-width="1.6"/>
+        <rect x="50" y="182" width="100" height="8" fill="url(#${id}c)" ${SK}/><rect x="46" y="190" width="108" height="8" fill="url(#${id}v)" ${SK}/></g>`;
+      if (st === 3) o += `<g stroke="url(#${id}c)" stroke-width="1.6">${[92, 96, 100, 104, 108].map(x => `<path d="M${x} 182V110"/><path d="M${x} 110l-1.4-4h2.8z" fill="url(#${id}v)"/>`).join("")}<path d="M88 130h24M88 160h24"/></g><circle cx="100" cy="146" r="12" fill="${acc}" opacity=".25"/>` + gem(id, 100, 86, 3, acc);
+      else o += `<circle cx="100" cy="150" r="8" fill="${acc}" opacity=".18"/>`;
+    }
+    return o;
+  },
+
+  // L'Élu du Rituel : la silhouette encapuchonnée. Une bougie (Initié), étole et cercle de runes (Officiant), couronne de cornes, bâton et aura (Grand Prêtre)
+  rit(id, st, acc) {
+    let o = "";
+    if (st >= 2) o += `<g fill="none" stroke="${acc}" opacity=".85"><ellipse cx="100" cy="192" rx="66" ry="10" stroke-width="1.4"/><ellipse cx="100" cy="192" rx="56" ry="7.5" stroke-width=".8"/></g>${Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return `<path d="${star(100 + 61 * Math.cos(a), 192 + 8.7 * Math.sin(a), 2.4, .9, 4)}" fill="${acc}"/>`; }).join("")}`;
+    if (st >= 3) o += `<rect x="148" y="30" width="4" height="160" fill="url(#${id}c)"/><path d="M150 30c-10-4-12-14-4-20 4 6 10 4 12 10 2 6-2 10-8 10z" fill="url(#${id}v)" ${SK}/><circle cx="150" cy="22" r="4" fill="${acc}"/>`;
+    o += `<g filter="url(#${id}d)"><path d="M100 40c-20 0-30 18-30 38 0 14 2 22-6 40-6 16-10 40-12 72h96c-2-32-6-56-12-72-8-18-6-26-6-40 0-20-10-38-30-38z" fill="url(#${id})" ${SK}/>
+      <path d="M100 50c-14 0-20 14-20 28 0 10 8 20 20 20s20-10 20-28c0-14-6-20-20-20z" fill="#070303"/>
+      <circle cx="93" cy="78" r="2.2" fill="${acc}"/><circle cx="107" cy="78" r="2.2" fill="${acc}"/>
+      <path d="M72 120c8 30 10 50 8 70M128 120c-8 30-10 50-8 70M100 102v88" stroke="rgba(0,0,0,.3)" fill="none"/>
+      <path d="M78 46c6-6 14-8 20-8" stroke="#fff" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+    if (st >= 2) o += `<path d="M84 104l6 86M116 104l-6 86" stroke="${acc}" stroke-width="5"/><path d="${star(87, 150, 4, 1.6, 4)}" fill="url(#${id}r)"/><path d="${star(113, 150, 4, 1.6, 4)}" fill="url(#${id}r)"/>`;
+    o += `<g filter="url(#${id}d)"><path d="M84 128c6 6 26 6 32 0v10c-6 6-26 6-32 0z" fill="url(#${id}v)" ${SK}/><rect x="96" y="${st === 1 ? 104 : 108}" width="8" height="22" fill="#efe3c8" ${SK}/><path d="M100 ${st === 1 ? 86 : 90}c5 6 5 12 0 15-5-3-5-9 0-15z" fill="${acc}"/><path d="M100 ${st === 1 ? 93 : 97}c2 3 2 5 0 7-2-2-2-4 0-7z" fill="#fff8e0"/></g>`;
+    if (st >= 3) o += `<g filter="url(#${id}d)"><path d="M82 46c-10-8-14-22-8-34 2 10 8 16 14 20zM118 46c10-8 14-22 8-34-2 10-8 16-14 20z" fill="url(#${id}v)" ${SK}/>${crownS(id, 100, 38, .8)}</g>`;
+    return o;
+  },
+
+  lux(id, st, acc) {
+    let r = "";
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, L = i % 2 ? 56 : 70; r += `<path d="M${f(100 + 30 * Math.cos(a - .12))} ${f(90 + 30 * Math.sin(a - .12))}Q${f(100 + (L - 10) * Math.cos(a + .1))} ${f(90 + (L - 10) * Math.sin(a + .1))} ${f(100 + L * Math.cos(a))} ${f(90 + L * Math.sin(a))}Q${f(100 + (L - 14) * Math.cos(a - .18))} ${f(90 + (L - 14) * Math.sin(a - .18))} ${f(100 + 30 * Math.cos(a + .12))} ${f(90 + 30 * Math.sin(a + .12))}z" fill="url(#${id}${i % 2 ? "v" : ""})" ${SK}/>`; }
+    let w = ""; [1, -1].forEach(sd => { for (let i = 0; i < 9; i++) w += feather(100 + sd * 30, 124, sd * (60 + i * 8), 58 - i * 3, 5, `url(#${id}x)`); });
+    return `<circle cx="100" cy="90" r="80" fill="${acc}" opacity=".16"/><g filter="url(#${id}d)">${w}</g><g filter="url(#${id}d)">${r}<circle cx="100" cy="90" r="32" fill="url(#${id}r)" ${SK}/><circle cx="100" cy="90" r="24" fill="none" stroke="rgba(0,0,0,.3)"/>
+      <path d="M84 90c6-8 26-8 32 0-6 8-26 8-32 0z" fill="#fff6c8" ${SK}/><circle cx="100" cy="90" r="5.5" fill="${acc}" stroke="#3e2603"/><circle cx="100" cy="90" r="2.2" fill="#3e2603"/></g>
+      <g filter="url(#${id}d)"><path d="M92 124h16l4 52H88z" fill="url(#${id}c)" ${SK}/><path d="M78 176h44l8 22H70z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 150, 3.5, "#fff2b0");
+  },
+
+  nox(id, st, acc) {
+    let w = ""; [1, -1].forEach(sd => { w += `<g transform="translate(100 0) scale(${sd} 1)"><path d="M30 92C34 60 56 36 84 30 78 48 82 60 88 74 78 70 70 74 68 84 60 76 50 78 46 88 40 84 34 86 30 92Z" fill="#1a0606" stroke="#000" stroke-width="1"/><path d="M34 88L82 34M52 84L84 42M68 82L86 54" stroke="#3a0c0c" stroke-width="1"/></g>`; });
+    let c = ""; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, L = 44 + (i % 3) * 8; c += `<path d="M${f(100 + 32 * Math.cos(a - .1))} ${f(90 + 32 * Math.sin(a - .1))}C${f(100 + L * Math.cos(a + .2))} ${f(90 + L * Math.sin(a + .2))} ${f(100 + L * Math.cos(a - .1))} ${f(90 + L * Math.sin(a - .1))} ${f(100 + (L + 6) * Math.cos(a + .15))} ${f(90 + (L + 6) * Math.sin(a + .15))}" stroke="${acc}" stroke-width="1.6" fill="none" opacity=".85"/>`; }
+    return `<circle cx="100" cy="90" r="70" fill="${acc}" opacity=".12"/>${w}${c}<g filter="url(#${id}d)"><circle cx="100" cy="90" r="33" fill="url(#${id}c)"/><circle cx="100" cy="90" r="31" fill="#030101"/><path d="M78 74a28 28 0 1 0 40-6 22 22 0 1 1-40 6z" fill="url(#${id}v)" opacity=".9"/></g>
+      <g filter="url(#${id}d)"><path d="M90 124h20l-2 52H92z" fill="url(#${id}c)" ${SK}/><path d="M72 176h56l6 22H66z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 150, 3.5, acc);
+  },
+
+  // Le Fléau : un fléau d'armes, moitié or (Lumière) moitié obsidienne (Ténèbres)
+  fleau(id, st, acc) {
+    let ch = ""; for (let i = 0; i < 6; i++) { const t = i / 5, x = 100 - 22 * t - 4 * Math.sin(t * 3), y = 98 - 36 * t; ch += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="3.2" ry="5" transform="rotate(${30 + (i % 2) * 60} ${f(x)} ${f(y)})" fill="none" stroke="url(#${id}c)" stroke-width="2.2"/>`; }
+    return `<circle cx="74" cy="46" r="52" fill="${acc}" opacity=".16"/><circle cx="74" cy="46" r="36" fill="#ffd36a" opacity=".12"/>
+      <g filter="url(#${id}d)"><path d="${star(74, 46, 30, 17, 12)}" fill="url(#${id}v)" ${SK}/><circle cx="74" cy="46" r="18" fill="url(#${id}r)" ${SK}/>
+      <path d="M74 28a18 18 0 0 1 0 36z" fill="#140303"/><path d="M74 28a18 18 0 0 1 0 36" fill="none" stroke="${acc}" stroke-width="1.6"/><circle cx="68" cy="40" r="4" fill="#fff6c8" opacity=".7"/></g>
+      <g filter="url(#${id}d)">${ch}<rect x="95" y="100" width="10" height="82" rx="2" fill="url(#${id}c)" ${SK}/>${[118, 130, 142, 154].map(y => `<path d="M95 ${y}l10 6" stroke="#3a1f14" stroke-width="3"/>`).join("")}<circle cx="100" cy="98" r="5" fill="url(#${id}r)" ${SK}/>
+      <path d="M80 182h40l6 16H74z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 190, 3.4, acc);
+  },
+
+  // Le Fantôme : un spectre drapé qui s'échappe, les chaînes brisées
+  fantome(id, st, acc) {
+    return `<circle cx="100" cy="96" r="74" fill="${acc}" opacity=".12"/>
+      <g filter="url(#${id}d)" opacity=".86"><path d="M100 34C78 34 68 54 68 76C68 98 62 116 50 134C62 138 70 134 76 128C74 142 70 154 62 164C76 164 88 156 94 146C96 156 100 162 100 170C100 162 104 156 106 146C112 156 124 164 138 164C130 154 126 142 124 128C130 134 138 138 150 134C138 116 132 98 132 76C132 54 122 34 100 34Z" fill="url(#${id}v)" ${SK}/>
+      <path d="M100 46c-14 0-20 14-20 28 0 12 8 20 20 20s20-8 20-20c0-14-6-28-20-28z" fill="#070a10"/>
+      <path d="M88 72l8 3M112 72l-8 3" stroke="${acc}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M82 56c4-8 10-12 18-12" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M84 110c4 20 2 40-6 56M116 110c-2 22 2 38 12 52M100 100v60" stroke="rgba(0,0,0,.22)" fill="none"/></g>
+      <path d="M52 140c-10 10-14 22-10 34M152 132c12 10 16 24 12 36" stroke="${acc}" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g filter="url(#${id}d)">${[[64, 186, 30], [74, 190, -30], [84, 187, 30], [118, 190, -30], [128, 186, 30], [138, 190, -30]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.2" transform="rotate(${r} ${x} ${y})" fill="none" stroke="url(#${id}c)" stroke-width="2.2"/>`).join("")}<path d="M90 186l6-4M110 190l-6 3" stroke="url(#${id}c)" stroke-width="2.2"/><rect x="54" y="195" width="92" height="3" fill="url(#${id}c)"/></g>`;
+  },
+
+  // Le Tyran : la couronne de fer aux longues pointes, posée sur un coussin de sang
+  tyran(id, st, acc) {
+    let sp = ""; [-36, -24, -12, 0, 12, 24, 36].forEach((x, i) => { const h = 58 - Math.abs(x) * .7; sp += `<path d="M${100 + x - 5} 120L${100 + x} ${120 - h}L${100 + x + 5} 120z" fill="url(#${id}c)" ${SK}/>`; });
+    return `<circle cx="100" cy="100" r="70" fill="${acc}" opacity=".14"/><g filter="url(#${id}d)">
+      <path d="M50 160c0-14 22-22 50-22s50 8 50 22c0 12-22 20-50 20s-50-8-50-20z" fill="#6a0a10" ${SK}/><path d="M54 158c10 8 82 8 92 0" stroke="#a01820" stroke-width="2" fill="none"/>
+      ${[52, 148].map(x => `<path d="M${x} 162l-6 10 8-2 2 8 4-12z" fill="url(#${id}v)"/>`).join("")}
+      ${sp}<path d="M60 120c0-6 18-10 40-10s40 4 40 10v18c0 6-18 10-40 10s-40-4-40-10z" fill="url(#${id}c)" ${SK}/>
+      <path d="M60 128c0 6 18 10 40 10s40-4 40-10" stroke="rgba(0,0,0,.4)" fill="none"/>
+      ${[70, 85, 100, 115, 130].map((x, i) => `<circle cx="${x}" cy="${130 + (i % 2) * 2}" r="${i === 2 ? 4.5 : 3}" fill="${acc}" stroke="url(#${id})" stroke-width="1.4"/>`).join("")}</g>
+      <g filter="url(#${id}d)"><path d="M78 180h44l8 18H70z" fill="url(#${id}c)" ${SK}/></g>`;
+  },
+
+  // La Remontada : une lance qui remonte en flèche depuis le fond, traînée de feu, au travers d'une couronne de laurier
+  remontada(id, st, acc) {
+    return `<path d="M56 188C60 150 70 150 84 132S110 80 132 34" stroke="${acc}" stroke-width="14" stroke-linecap="round" fill="none" opacity=".3"/><path d="M56 188C60 150 70 150 84 132S110 80 132 34" stroke="${acc}" stroke-width="6" stroke-linecap="round" fill="none" opacity=".7"/>
+      <g filter="url(#${id}d)"><path d="M58 186C62 152 72 150 86 132S110 82 128 44" stroke="url(#${id}c)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M140 22l-4 30-10-6-10-4z" fill="url(#${id}v)" ${SK}/><path d="M58 186l-8 6M58 186l2 9M58 186l-10-2" stroke="url(#${id}v)" stroke-width="3" stroke-linecap="round"/></g>
+      <g filter="url(#${id}d)">${laurelArc(id, 100, 112, 40, -170, -20, 8, 1)}${laurelArc(id, 100, 112, 40, -170, -20, 8, -1)}</g>
+      <g filter="url(#${id}d)"><text x="100" y="166" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="700" fill="url(#${id}v)" letter-spacing="1">+9</text><path d="M78 180h44l8 18H70z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 190, 3, acc);
+  },
+
+  // Le Grand Chelem : la triple couronne (une par jeu gagné dans la soirée)
+  chelem(id, st, acc) {
+    const band = (y, w, h) => `<path d="M${100 - w} ${y}h${2 * w}l-${f(w * .14)} -${h}h-${f(2 * w - w * .28)}z" fill="url(#${id}c)" ${SK}/>` + Array.from({ length: 7 }, (_, i) => { const x = 100 - w * .8 + i * w * 1.6 / 6; return `<path d="M${f(x - 3)} ${y - h}l3 -7 3 7z" fill="url(#${id}v)"/>`; }).join("") + `<circle cx="100" cy="${y - h / 2}" r="2.6" fill="${acc}"/><circle cx="${f(100 - w * .5)}" cy="${y - h / 2}" r="2" fill="#1e5ac8"/><circle cx="${f(100 + w * .5)}" cy="${y - h / 2}" r="2" fill="#1e5ac8"/>`;
+    return `<circle cx="100" cy="96" r="70" fill="${acc}" opacity=".12"/><g filter="url(#${id}d)">
+      ${band(152, 34, 14)}${band(122, 28, 12)}${band(94, 22, 11)}<circle cx="100" cy="74" r="6" fill="url(#${id}r)" ${SK}/><path d="M98 68v-14h4v14zM93 58h14v4H93z" fill="url(#${id}v)" ${SK}/>
+      <path d="M84 152l-6 30 8-4 4 8 4-34zM116 152l6 30-8-4-4 8-4-34z" fill="#8e1418" ${SK}/><path d="M76 180h48l8 18H68z" fill="url(#${id}c)" ${SK}/></g>`;
+  },
+
+  // La Traversée du Styx : la barque du passeur, sa lanterne, sur les eaux noires
+  styx(id, st, acc) {
+    return `<circle cx="100" cy="100" r="72" fill="${acc}" opacity=".12"/>
+      <g filter="url(#${id}d)"><path d="M108 40V150" stroke="url(#${id}c)" stroke-width="4"/><path d="M108 40c10 0 14 6 14 14" stroke="url(#${id}c)" stroke-width="3" fill="none"/><path d="M118 54h8l-1 12h-6z" fill="url(#${id}v)" ${SK}/><circle cx="122" cy="61" r="3.4" fill="#ffd36a"/><circle cx="122" cy="61" r="9" fill="#ffd36a" opacity=".25"/>
+      <path d="M86 72c-10 0-14 10-14 22 0 10 0 24-6 46h40c-6-22-6-36-6-46 0-12-4-22-14-22z" fill="#140808" stroke="#000"/><path d="M86 78c-6 0-9 6-9 14s4 12 9 12 9-4 9-12-3-14-9-14z" fill="#000"/><circle cx="83" cy="90" r="1.4" fill="${acc}"/><circle cx="89" cy="90" r="1.4" fill="${acc}"/>
+      <path d="M98 104l12-6" stroke="#140808" stroke-width="5" stroke-linecap="round"/>
+      <path d="M40 140h120c-6 18-26 26-60 26s-54-8-60-26z" fill="url(#${id})" ${SK}/><path d="M40 140c-6-4-8-12-4-18 4 6 8 10 14 12M160 140c6-4 10-12 6-20-4 6-8 12-14 14" fill="url(#${id}v)" ${SK}/>
+      <path d="M50 150h100" stroke="rgba(0,0,0,.3)"/></g>
+      <path d="M30 176c10-6 20-6 30 0s20 6 30 0 20-6 30 0 20 6 30 0 20-6 20-6v22H30z" fill="${acc}" opacity=".55"/><path d="M30 184c10-6 20-6 30 0s20 6 30 0 20-6 30 0 20 6 30 0 20-6 20-6" stroke="${acc}" fill="none" opacity=".8"/>`;
+  },
+
+  // Le Fidèle : la roue des douze lunes, une par mois, autour d'un soleil-horloge ; ailes et couronne
+  fidele(id, st, acc) {
+    let moons = "", w = "";
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2, x = 100 + 50 * Math.cos(a), y = 92 + 50 * Math.sin(a), ph = i / 11;
+      moons += `<circle cx="${f(x)}" cy="${f(y)}" r="7.5" fill="url(#${id}r)" ${SK}/><circle cx="${f(x + 15 * (ph - .5) * 1.0)}" cy="${f(y)}" r="7" fill="#0c0612" opacity="${i === 6 ? 0 : .85}"/>`; }
+    [1, -1].forEach(sd => { for (let i = 0; i < 9; i++) w += feather(100 + sd * 44, 110, sd * (55 + i * 10), 54 - i * 3, 5, `url(#${id}x)`); });
+    let ticks = ""; for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r1 = i % 5 ? 30 : 27; ticks += `M${f(100 + r1 * Math.cos(a))} ${f(92 + r1 * Math.sin(a))}L${f(100 + 32 * Math.cos(a))} ${f(92 + 32 * Math.sin(a))}`; }
+    return `<circle cx="100" cy="92" r="84" fill="${acc}" opacity=".14"/>${rays(id, 92, 24, .28)}<g filter="url(#${id}d)">${w}</g>
+      <g filter="url(#${id}d)"><circle cx="100" cy="92" r="60" fill="none" stroke="url(#${id}c)" stroke-width="5"/><circle cx="100" cy="92" r="41" fill="none" stroke="url(#${id}c)" stroke-width="2.4"/>${moons}
+      <circle cx="100" cy="92" r="34" fill="url(#${id})" ${SK}/><circle cx="100" cy="92" r="32" fill="#120a14"/><path d="${ticks}" stroke="url(#${id}v)" stroke-width="1.2"/>
+      <path d="M100 92L100 68M100 92l14 10" stroke="url(#${id}v)" stroke-width="2.6" stroke-linecap="round"/><circle cx="100" cy="92" r="4" fill="${acc}" stroke="url(#${id})" stroke-width="1.5"/>
+      <text x="100" y="118" text-anchor="middle" font-family="Georgia,serif" font-size="7" fill="url(#${id}v)" letter-spacing="1.5">XII</text></g>
+      ${crownS(id, 100, 26, 1)}<g filter="url(#${id}d)"><path d="M92 152h16l4 28H88z" fill="url(#${id}c)" ${SK}/><path d="M76 180h48l8 18H68z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 166, 3.4, acc);
+  },
+
+  // L'Intouchable : un bouclier immaculé, sans une rayure, dans une gloire de lumière
+  intouchable(id, st, acc) {
+    return `<circle cx="100" cy="98" r="80" fill="${acc}" opacity=".16"/>${rays(id, 98, 32, .4)}
+      <g filter="url(#${id}d)"><path d="M100 36l48 16v42c0 36-22 58-48 70-26-12-48-34-48-70V52z" fill="url(#${id})" ${SK}/><path d="M100 46l38 13v35c0 29-18 47-38 57-20-10-38-28-38-57V59z" fill="url(#${id}v)" ${SK}/>
+      <path d="M72 62c8-6 18-9 28-10" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="${star(100, 98, 20, 6, 4)}" fill="url(#${id}r)" ${SK}/><circle cx="100" cy="98" r="4" fill="${acc}"/></g>
+      <g filter="url(#${id}d)"><path d="M92 164h16l4 16H88z" fill="url(#${id}c)" ${SK}/><path d="M76 180h48l8 18H68z" fill="url(#${id}c)" ${SK}/></g>`;
+  },
+};
+
+
+const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", lev: "#2bb7b0", con: "#b8242a", gri: "#6d95ff", cat: "#7fd0b0", moi: "#d8242a", rit: "#c86bff", due: "#d23a2a", mar: "#9b0f1a", lux: "#fff0a0", nox: "#ff3a2a", fleau: "#ff3a2a", fantome: "#bfe8ff", tyran: "#c0101a", remontada: "#ff8a2a", chelem: "#d8242a", styx: "#3fd0c0", fidele: "#c8a8ff", intouchable: "#e8f6ff" };
+const METAL = ["bronze", "argent", "or"];
+function trophy(fam, st, opts) {
+  opts = opts || {}; const metal = opts.metal || METAL[st - 1], acc = ACC[fam], g = grads(metal, acc), id = g.id;
+  const aura = st >= 3 ? `<circle cx="100" cy="104" r="100" fill="url(#${id}a)"/>${fam === "lux" || fam === "nox" ? "" : rays(id, 104, 24, .3)}` : st === 2 ? `<circle cx="100" cy="104" r="90" fill="url(#${id}a)" opacity=".45"/>` : "";
+  const plate = opts.name ? `<text x="100" y="222.6" font-size="6.3" text-anchor="middle" fill="${g.ink}" font-family="Georgia,serif" letter-spacing=".5">${opts.name}</text>` : `<path d="M82 220h36" stroke="${g.ink}" stroke-width=".8" opacity=".5"/>`;
+  const plinthOrn = st >= 2 ? `<g opacity=".9">${[46, 154].map(x => `<path d="M${x} 220c4-4 4-4 8 0-4 4-4 4-8 0z" fill="url(#${id}v)"/>`).join("")}</g>` : "";
+  const plinthGem = st >= 3 ? gem(id, 40, 220, 3, acc) + gem(id, 160, 220, 3, acc) : "";
+  return `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img"><defs>${g.defs}</defs>${aura}
+    <path d="M44 214h112l-7-16h-98z" fill="url(#${id}st)" stroke="#3a2a26" stroke-width=".8"/><rect x="34" y="212" width="132" height="16" rx="2.5" fill="url(#${id}st)" stroke="#3a2a26" stroke-width=".8"/>
+    <path d="M36 213.5h128M47 199.5h106" stroke="url(#${id}c)" stroke-width="1.6"/><rect x="62" y="215" width="76" height="10" rx="1.5" fill="url(#${id}c)" ${SK}/>${plate}${plinthOrn}${plinthGem}
+    ${OBJ[fam](id, st, acc)}</svg>`;
+}
+return { trophy, ACC };
+})();
+// les dessins de la vitrine et des révélations viennent maintenant de Tro2 (un objet par famille)
+TroArt.trophy = (emb, metal, stage) => Tro2.trophy(emb, stage, { metal });
+
 /* ---------- Trophées à vie : bronze, argent, or ----------
    Tout se recalcule à partir des soirées terminées qui comptent (au moins 3 joueurs et 30 min).
    Un trophée est « débloqué ce soir » s'il est atteint avec la soirée et pas sans elle : rien à stocker. */
 const FUN_TITLES = ["L'Ours", "La Merde éternelle", "Le Roi des Poteaux carrés", "Le Bluffeur fou", "Le Black-out", "Dory", "Le Bûcheron", "Le Maudit", "Robespierre", "Le Bouffon des Ténèbres", "Jolly Jumper", "Flash", "Jamy", "Le Gaulois réfractaire", "Le Saumon", "Wanted", "Anton Ego"];
 const TRO_GAMES = () => GAMES.filter(g => !g.hidden && g.mode !== "team").map(g => g.id);
+const TRO_CARTES = () => GAMES.filter(g => !g.hidden && g.mode !== "team" && !g.mini).map(g => g.id); // jeux de cartes et de dés (pas les mini-jeux)
 const TRO = [
-  { id: "rev", emb: "revenant", name: "Le Revenant", what: "soirées jouées", st: [["Revenant", 10], ["Vampire", 25], ["Immortel", 50]], v: x => x.so },
-  { id: "phx", emb: "lucifer", name: "Le Phénix", what: "fois Porteur de Lumière", st: [["Étincelle", 3], ["Flambeau", 10], ["Phénix", 25]], v: x => x.lum },
-  { id: "roi", emb: "tenebres", name: "Le Roi des Ténèbres", what: "fois Roi des Ténèbres", st: [["Baron des Ténèbres", 5], ["Prince des Ténèbres", 10], ["Roi des Ténèbres", 25]], v: x => x.ten },
-  { id: "gou", emb: "gouffre", name: "Le Gouffre", what: "gorgées bues", st: [["Gourde", 250], ["Tonneau", 1000], ["Gouffre sans fond", 2500]], v: x => x.ga },
-  { id: "lev", emb: "leviathan", name: "Le Léviathan", what: "culs secs", st: [["Serpent de mer", 25], ["Kraken", 100], ["Léviathan", 250]], v: x => x.cs },
-  { id: "con", emb: "conquerant", name: "Le Conquérant", what: "premières places", st: [["Gladiateur", 25], ["Centurion", 100], ["Empereur", 250]], v: x => x.w },
-  { id: "gri", emb: "grimoire", name: "Le Grimoire", what: "jeux différents gagnés", st: [["Apprenti sorcier", 5], ["Mage", 9], ["Archimage", 0]], v: x => x.jeux },
-  { id: "cat", emb: "reliquaire", name: "Les Catacombes", what: "titres fun différents", st: [["Fossoyeur", 3], ["Profanateur", 6], ["Seigneur des Catacombes", FUN_TITLES.length]], v: x => x.fun },
-  { id: "moi", emb: "mois", name: "Joueur du mois", what: "fois Joueur du mois", st: [["Croissant de Lune", 1], ["Pleine Lune", 3], ["Lune de Sang", 6]], v: x => x.jdm },
-  { id: "rit", emb: "rituel", name: "L'Élu du Rituel", what: "Rituels gagnés", st: [["Initié", 5], ["Officiant", 15], ["Grand Prêtre", 30]], v: x => x.rit }
+  { id: "rev", emb: "rev", name: "Le Revenant", what: "soirées jouées", st: [["Revenant", 10], ["Vampire", 25], ["Immortel", 70]], v: x => x.so },
+  { id: "phx", emb: "phx", name: "Le Phénix", what: "fois Porteur de Lumière", st: [["Étincelle", 5], ["Flambeau", 25], ["Phénix", 50]], v: x => x.lum },
+  { id: "roi", emb: "roi", name: "Le Roi des Ténèbres", what: "fois Roi des Ténèbres", st: [["Baron des Ténèbres", 5], ["Prince des Ténèbres", 10], ["Roi des Ténèbres", 25]], v: x => x.ten },
+  { id: "gou", emb: "gou", name: "Le Gouffre", what: "gorgées bues", st: [["Gourde", 250], ["Tonneau", 1000], ["Gouffre sans fond", 2500]], v: x => x.ga },
+  { id: "lev", emb: "lev", name: "Le Léviathan", what: "culs secs", st: [["Serpent de mer", 10], ["Kraken", 100], ["Léviathan", 250]], v: x => x.cs },
+  { id: "con", emb: "con", name: "Le Conquérant", what: "victoires aux jeux de cartes et de dés", st: [["Gladiateur", 25], ["Centurion", 100], ["Empereur", 250]], v: x => x.w },
+  { id: "gri", emb: "gri", name: "Le Grimoire", what: "jeux différents gagnés", st: [["Apprenti sorcier", 5], ["Mage", 9], ["Archimage", 0]], v: x => x.jeux },
+  { id: "cat", emb: "cat", name: "Les Catacombes", what: "titres fun différents", st: [["Fossoyeur", 3], ["Profanateur", 6], ["Seigneur des Catacombes", FUN_TITLES.length]], v: x => x.fun },
+  { id: "moi", emb: "moi", name: "Joueur du mois", what: "fois Joueur du mois", st: [["Croissant de Lune", 1], ["Pleine Lune", 3], ["Lune de Sang", 6]], v: x => x.jdm },
+  { id: "rit", emb: "rit", name: "L'Élu du Rituel", what: "Rituels gagnés", st: [["Initié", 5], ["Officiant", 25], ["Grand Prêtre", 100]], v: x => x.rit },
+  { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
+  { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
-  { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 }
+  { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
+  { id: "fleau", emb: "fleau", metal: "or", name: "Le Fléau", what: "Porteur de Lumière et Roi des Ténèbres la même soirée, à 6 joueurs ou plus", v: x => x.fleau },
+  { id: "fantome", emb: "fantome", metal: "argent", name: "Le Fantôme", what: "L'Échappé 3 soirées d'affilée", v: x => x.fanRun >= 3 },
+  { id: "tyran", emb: "tyran", metal: "obs", name: "Le Tyran", what: "4 Rituels gagnés la même soirée, à 6 joueurs ou plus", v: x => x.tyran },
+  { id: "remontada", emb: "remontada", metal: "or", name: "La Remontada", what: "Un Rituel gagné par une équipe dernière, à 9 points ou plus du premier", v: x => x.remontada },
+  { id: "chelem", emb: "chelem", metal: "or", name: "Le Grand Chelem", what: "1re place à 3 jeux de cartes ou de dés différents la même soirée", v: x => x.chelem },
+  { id: "styx", emb: "styx", metal: "obs", name: "La Traversée du Styx", what: "Porteur de Lumière avec au moins 6 culs secs la même soirée", v: x => x.styx },
+  { id: "fidele", emb: "fidele", metal: "or", name: "Le Fidèle", what: "Au moins une soirée par mois, 12 mois d'affilée", v: x => x.moisRun >= 12 },
+  { id: "intouchable", emb: "intouchable", metal: "argent", name: "L'Intouchable", what: "Une soirée d'au moins 5 parties sans boire une gorgée", v: x => x.intouchable }
 ];
 const TRO_METAL = ["bronze", "argent", "or"];
 const troCounts = s => s.closed && (typeof soireeCompte !== "function" || soireeCompte(s));
@@ -6910,22 +7288,42 @@ function troStats(id, exclude) {
   const { gam, cs } = totals(ps);
   const has = (s, t) => (s.titles || []).some(x => x.t === t && (x.who || []).includes(id));
   const run = t => { let best = 0, r = 0; mine.forEach(s => { r = has(s, t) ? r + 1 : 0; best = Math.max(best, r); }); return best; };
-  const wonGames = new Set(); let w = 0, rit = 0;
-  ps.forEach(p => { if (p.status !== "done" || p.rapide) return;
-    if (p.rit) { const wt = p.rit.win != null && (p.rit.teams || [])[p.rit.win]; if (wt && Array.isArray(wt.ids) && wt.ids.includes(id)) rit++; return; } // Rituel importé d'une ancienne version : équipes sans joueurs, on ne sait pas qui a gagné
-    if ((p.players || []).includes(id) && (p.places || {})[id] === 1) { w++; wonGames.add(p.game); } });
+  const wonGames = new Set(), cartes = new Set(TRO_CARTES()); let w = 0, rit = 0, duel = 0, pacte = 0, remontada = false;
+  const ritW = {}, carteW = {}; // par soirée : Rituels gagnés, jeux de cartes gagnés
+  ps.forEach(p => { (p.gamelles || []).forEach(g => { if (g.pacte && g.p === id) pacte++; });
+    if (p.rit) duel += (p.rit.duelWins || {})[id] || 0;
+    if (p.status !== "done" || p.rapide) return;
+    if (p.rit) { const wt = p.rit.win != null && (p.rit.teams || [])[p.rit.win]; if (wt && Array.isArray(wt.ids) && wt.ids.includes(id)) { rit++; ritW[p.soireeId] = (ritW[p.soireeId] || 0) + 1;
+        // La Remontada : à un moment, l'équipe gagnante était dernière à 9 points ou plus du premier
+        if ((p.rit.hist || []).some(h => { const me = h[p.rit.win] || 0; return h.every(v => (v || 0) >= me) && Math.max(...h.map(v => v || 0)) - me >= 9; })) remontada = true; }
+      return; } // Rituel importé d'une ancienne version : équipes sans joueurs, on ne sait pas qui a gagné
+    if ((p.players || []).includes(id) && (p.places || {})[id] === 1) { wonGames.add(p.game); if (cartes.has(p.game)) { w++; (carteW[p.soireeId] = carteW[p.soireeId] || new Set()).add(p.game); } } });
   const funSet = new Set(); mine.forEach(s => (s.titles || []).forEach(t => { if (t.k === "fun" && (t.who || []).includes(id)) funSet.add(t.t); }));
   // Joueur du mois : les mois terminés seulement
   const now = new Date(), curM = now.getFullYear() * 12 + now.getMonth(), months = {};
   all.forEach(s => { const d = new Date(s.date), m = d.getFullYear() * 12 + d.getMonth(); if (m < curM) (months[m] = months[m] || []).push(s); });
   let jdm = 0; Object.values(months).forEach(ss => { const set = new Set(ss.map(s => s.id)), { pts } = totals(Object.values(state.parties).filter(p => set.has(p.soireeId)));
     const ids = [...new Set(ss.flatMap(s => s.playerIds || []))], max = Math.max(0, ...ids.map(i => pts[i] || 0)); if (max > 0 && (pts[id] || 0) === max) jdm++; });
+  // secrets calculés soirée par soirée
+  const bySo = {}; ps.forEach(p => (bySo[p.soireeId] = bySo[p.soireeId] || []).push(p));
+  let fleau = false, tyran = false, chelem = false, styx = false, intouchable = false;
+  mine.forEach(s => { const n = (s.playerIds || []).length, lum = has(s, "Le Porteur de Lumière"), sp = bySo[s.id] || [];
+    if (n >= 6 && lum && has(s, "Le Roi des Ténèbres")) fleau = true;
+    if (n >= 6 && (ritW[s.id] || 0) >= 4) tyran = true;
+    if (carteW[s.id] && carteW[s.id].size >= 3) chelem = true;
+    if (lum || sp.length >= 5) { const t = totals(sp);
+      if (lum && (t.cs[id] || 0) >= 6) styx = true;
+      if (sp.filter(p => p.status === "done" && (p.players || []).includes(id)).length >= 5 && !(t.gam[id] || 0)) intouchable = true; } });
+  // Le Fidèle : le plus long enchaînement de mois avec au moins une soirée
+  const ms = [...new Set(mine.map(s => { const d = new Date(s.date); return d.getFullYear() * 12 + d.getMonth(); }))].sort((a, b) => a - b);
+  let moisRun = 0, mr = 0; ms.forEach((m, i) => { mr = i && m === ms[i - 1] + 1 ? mr + 1 : 1; moisRun = Math.max(moisRun, mr); });
   const x = { so: mine.length, lum: mine.filter(s => has(s, "Le Porteur de Lumière")).length, ten: mine.filter(s => has(s, "Le Roi des Ténèbres")).length,
-    ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, luxRun: run("Le Porteur de Lumière"), noxRun: run("Le Roi des Ténèbres") };
+    ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, duel, pacte,
+    luxRun: run("Le Porteur de Lumière"), noxRun: run("Le Roi des Ténèbres"), fanRun: run("L'Échappé"), fleau, tyran, remontada, chelem, styx, intouchable, moisRun };
   // stats rapportées par son QR (son propre téléphone) : on garde la plus grande valeur, sans additionner
   const e = state.players[id] && state.players[id].ext;
   if (e) { const n = t => ((e.ti || []).find(a => a[1] === t) || [0, 0, 0])[2];
-    x.so = Math.max(x.so, e.so || 0); x.ga = Math.max(x.ga, e.ga || 0); x.cs = Math.max(x.cs, e.cs || 0); x.w = Math.max(x.w, e.w || 0);
+    x.so = Math.max(x.so, e.so || 0); x.ga = Math.max(x.ga, e.ga || 0); x.cs = Math.max(x.cs, e.cs || 0); // pas x.w : le QR compte aussi les mini-jeux, le Conquérant ne compte que les jeux de cartes et de dés
     x.lum = Math.max(x.lum, n("Le Porteur de Lumière")); x.ten = Math.max(x.ten, n("Le Roi des Ténèbres"));
     x.fun = Math.max(x.fun, (e.ti || []).filter(a => FUN_TITLES.includes(a[1])).length); }
   return x;

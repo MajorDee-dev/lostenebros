@@ -4,7 +4,7 @@
    - Le SDK Firebase (gstatic), les polices Google et les bibliothèques des CDN (three.js) : cache d'abord.
    - Jamais la base Firestore elle-même (firestore.googleapis.com) : le SDK gère ses écritures en attente.
    Changer VERSION à chaque déploiement qui modifie ce fichier : les anciens caches sont effacés. */
-const VERSION = "lt-2026-12-16-b";
+const VERSION = "lt-2026-12-16-tro";
 const APP = VERSION + "-app";
 const LIBS = "lt-libs-1"; // URLs versionnées (firebasejs/10.12.2, three r128…) : gardées d'une version à l'autre
 const CORE = ["./", "index.html", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png"];
