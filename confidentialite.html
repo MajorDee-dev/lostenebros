@@ -24,7 +24,7 @@ nav.pied{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-
 <div class="box"><p><b>En bref</b> : pas de compte, pas d'e-mail, pas de publicité, aucun outil de mesure d'audience. En ligne, il n'y a que des prénoms de jeu et des scores, et tu peux effacer ton profil depuis l'appli.</p></div>
 
 <h2>Qui est responsable</h2>
-<p>Le créateur du jeu, particulier, joignable à <a href="mailto:@CONTACT@">@CONTACT@</a>. Voir les <a href="mentions-legales.html">mentions légales</a>.</p>
+<p>Le créateur du jeu, particulier, joignable à <a href="mailto:lostenebrosapp@gmail.com">lostenebrosapp@gmail.com</a>. Voir les <a href="mentions-legales.html">mentions légales</a>.</p>
 
 <h2>Ce qui reste sur ton téléphone</h2>
 <p>Les joueurs, les soirées, les parties, les titres, tes réglages (son, réponse à la question des 18 ans) et l'historique des questions déjà posées sont rangés dans le stockage du navigateur de ton téléphone. Ils n'en sortent que si tu partages un QR code ou si un joueur de la soirée a un profil (voir plus bas). Si tu effaces les données du site dans ton navigateur, tout disparaît de ce téléphone.</p>
@@ -34,36 +34,38 @@ nav.pied{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-
 <table>
 <thead><tr><th>Donnée</th><th>Pourquoi</th><th>Combien de temps</th></tr></thead>
 <tbody>
-<tr><td><b>Ton profil</b>, si tu crées ton QR joueur : le prénom de jeu choisi, un code tiré au hasard, un résumé de tes stats (soirées, points, victoires, gorgées et culs secs du jeu)</td><td>Retrouver tes soirées sur tous les téléphones et te classer dans tes cercles. C'est le service que tu demandes en créant ton profil.</td><td>Jusqu'à ce que tu l'effaces, et au plus 2 ans après ta dernière soirée.</td></tr>
-<tr><td><b>Les soirées</b> où joue au moins un profil : date, prénoms de jeu des joueurs, parties, points, gorgées et titres</td><td>Que chaque joueur avec un profil retrouve la soirée chez lui.</td><td>Au plus 2 ans après la soirée.</td></tr>
-<tr><td><b>Tes cercles</b> : leur nom et la liste des profils membres</td><td>Afficher le classement entre amis.</td><td>Tant qu'un membre y reste, au plus 2 ans sans activité.</td></tr>
-<tr><td><b>Un identifiant technique anonyme</b> du téléphone</td><td>Protéger la base : seuls les téléphones de l'appli peuvent lire et écrire.</td><td>Tant que l'appli est installée.</td></tr>
+<tr><td><b>Ton profil</b>, si tu crées ton QR joueur : le prénom de jeu choisi, un code tiré au hasard, un résumé de tes stats (soirées, points, victoires, gorgées et culs secs du jeu)</td><td>Retrouver tes soirées sur tous les téléphones et te classer dans tes cercles. C'est le service que tu demandes en créant ton profil.</td><td>Jusqu'à ce que tu l'effaces depuis l'appli ou que tu en demandes la suppression par e-mail.</td></tr>
+<tr><td><b>Les soirées</b> où joue au moins un profil : date, prénoms de jeu des joueurs, parties, points, gorgées et titres</td><td>Que chaque joueur avec un profil retrouve la soirée chez lui.</td><td>Jusqu'à ce qu'un joueur de la soirée en demande la suppression par e-mail.</td></tr>
+<tr><td><b>Tes cercles</b> : leur nom et la liste des profils membres</td><td>Afficher le classement entre amis.</td><td>Tant qu'un membre y reste.</td></tr>
 </tbody></table>
 <p>On ne collecte ni nom de famille, ni e-mail, ni numéro de téléphone, ni position, ni photo, ni contacts. Utilise un prénom ou un surnom, jamais ton nom complet.</p>
-<p><b>Les gorgées sont des points de jeu.</b> Elles s'affichent avec ton prénom de jeu dans tes cercles. En créant ton profil, tu acceptes ce partage ; tu peux le retirer à tout moment en effaçant ton profil.</p>
+<p><b>Les gorgées sont des points de jeu.</b> Elles s'affichent avec ton prénom de jeu dans tes cercles : c'est le but d'un profil. Tu peux arrêter ce partage à tout moment en effaçant ton profil.</p>
 <p><b>Tes amis sans profil</b> : quand une soirée part en ligne, leur prénom de jeu l'accompagne pour que les scores restent lisibles. Ils peuvent demander à le retirer en écrivant à l'adresse de contact.</p>
 
 <h2>Qui voit quoi</h2>
 <p>Les membres d'un cercle voient le prénom de jeu et les stats des autres membres. Les joueurs d'une soirée voient cette soirée. Rien n'est vendu ni utilisé pour de la publicité.</p>
 
 <h2>Où sont les données</h2>
-<p>Chez Google Firebase (Cloud Firestore), dans un centre de données de l'Union européenne. Le site lui-même est servi par GitHub Pages, qui, comme tout hébergeur, voit l'adresse IP de ton téléphone pour t'envoyer les pages. Google et GitHub sont des sociétés américaines adhérentes au cadre de protection des données UE–États-Unis (Data Privacy Framework).</p>
+<p>Les données en ligne sont stockées chez Google Firebase (Cloud Firestore). Le site est servi par GitHub Pages. Les polices de caractères viennent de Google Fonts, et les coupes en 3D utilisent la bibliothèque three.js, chargée depuis cdnjs (Cloudflare) et jsDelivr. Comme tout hébergeur, ces services voient l'adresse IP de ton téléphone quand ils t'envoient leurs fichiers. Google, GitHub et Cloudflare sont des sociétés américaines : leurs transferts de données hors de l'Union européenne sont encadrés par le cadre de protection des données UE–États-Unis (Data Privacy Framework) ou par les clauses types de la Commission européenne.</p>
+
+<h2>Sécurité</h2>
+<p>Pour l'instant, la base en ligne n'a pas encore de verrou : quelqu'un qui s'y connaît en informatique et qui trouve son adresse technique pourrait lire ou modifier les prénoms de jeu et les scores. Sa fermeture est en cours. En attendant, n'utilise jamais ton vrai nom complet comme nom de joueur.</p>
 
 <h2>Tes droits</h2>
 <p>Tu peux à tout moment consulter, corriger, effacer tes données, t'opposer à leur utilisation ou en demander une copie.</p>
 <ul>
 <li><b>Effacer ton profil toi-même</b> : onglet « All-time », section « Mes cercles », touche <b>Mes données en ligne</b>, puis <b>Effacer mon profil en ligne</b>. Ton profil disparaît des classements et de tes cercles ; tes stats restent sur ton téléphone.</li>
-<li><b>Toute autre demande</b> : écris à <a href="mailto:@CONTACT@">@CONTACT@</a>. Réponse sous un mois au plus.</li>
+<li><b>Toute autre demande</b> : écris à <a href="mailto:lostenebrosapp@gmail.com">lostenebrosapp@gmail.com</a>. Réponse sous un mois au plus.</li>
 <li>Si tu estimes que tes droits ne sont pas respectés, tu peux te plaindre auprès de la CNIL : <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">cnil.fr/fr/plaintes</a>.</li>
 </ul>
 
-<h2>Cookies</h2>
-<p>Aucun cookie publicitaire ni de mesure d'audience. Le détail est sur la page <a href="cookies.html">Cookies</a>.</p>
+<h2>Cookies et stockage sur ton téléphone</h2>
+<p>Los Ténébros n'utilise <b>aucun cookie publicitaire, aucun outil de mesure d'audience et aucun pisteur</b>. Ce qu'il range dans ton navigateur (joueurs, soirées, réglages, profil, cercles, questions déjà posées, file d'envoi, copie hors ligne de l'appli) est strictement nécessaire au jeu. Selon la loi et la CNIL, cela ne demande pas de consentement : c'est pour ça qu'il n'y a pas de bandeau à accepter. Pour tout effacer, efface les données du site <b>majordee-dev.github.io</b> dans les réglages de ton navigateur ; tes soirées enregistrées sur ce téléphone disparaissent aussi.</p>
 
 <h2>Majeurs uniquement</h2>
 <p>Le jeu est réservé aux personnes de 18 ans ou plus. Nous ne collectons volontairement aucune donnée sur des mineurs.</p>
 
 <nav class="pied" aria-label="Pages légales">
-<a href="./">Retour au jeu</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Confidentialité</a><a href="cookies.html">Cookies</a><a href="conditions.html">Conditions d'utilisation</a>
+<a href="./">Retour au jeu</a><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Tes données et cookies</a>
 </nav>
 </main></body></html>

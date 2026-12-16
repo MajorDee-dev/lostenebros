@@ -4,7 +4,7 @@
    - Le SDK Firebase (gstatic), les polices Google et les bibliothèques des CDN (three.js) : cache d'abord.
    - Jamais la base Firestore elle-même (firestore.googleapis.com) : le SDK gère ses écritures en attente.
    Changer VERSION à chaque déploiement qui modifie ce fichier : les anciens caches sont effacés. */
-const VERSION = "lt-2026-12-15-e";
+const VERSION = "lt-2026-12-16-a";
 const APP = VERSION + "-app";
 const LIBS = "lt-libs-1"; // URLs versionnées (firebasejs/10.12.2, three r128…) : gardées d'une version à l'autre
 const CORE = ["./", "index.html", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png"];
@@ -28,7 +28,7 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     // la page : une seule entrée (index.html), quel que soit le #lien ou le ?paramètre
-    const isPage = req.mode === "navigate" || /\/(index\.html)?$/.test(url.pathname);
+    const isPage = /\/(index\.html)?$/.test(url.pathname); // seulement l'appli : les autres pages (mentions, confidentialité…) gardent leur propre entrée
     const key = isPage ? new URL("index.html", self.registration.scope).href : req;
     e.respondWith(caches.open(APP).then(c => c.match(key, { ignoreSearch: isPage }).then(hit => {
       const net = fromNet(req, APP, key).catch(() => null);
