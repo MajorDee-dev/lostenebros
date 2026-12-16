@@ -3522,7 +3522,7 @@ function pfRetourHTML(sh, box, close) {
   return box("Ta soirée", `<h3>Ta soirée du ${esc(fmtDate(s.date))}</h3>
     <div class="ret-me"><div><b>${rank}<sup>${rank === 1 ? "er" : "e"}</sup></b><span>sur ${ids.length}</span></div><div><b>${myPts}</b><span>points</span></div><div><b>${gam[me] || 0}</b><span>Ténèbres</span></div><div><b>${cs[me] || 0}</b><span>culs secs</span></div></div>
     ${tit.length ? `<div class="row">${tit.map(t => `<span class="chip on">${esc(t.e || "")} ${esc(t.t)}</span>`).join("")}</div>` : ""}
-    ${tro.length ? `<h4 class="sub">Trophées débloqués</h4><div class="ret-tro">${tro.map(u => { const I = troInfo(u); return `<button class="tro-cell" data-act="tro-show" data-f="${esc(u.f)}" data-k="${u.k}" data-id="${esc(me)}"${u.secret ? ` data-s="1"` : ""} aria-label="Voir la révélation : ${esc(I.name)}">${I.svg}<b>${esc(I.name)}</b><small>Voir la révélation</small></button>`; }).join("")}</div>` : ""}
+    ${tro.length ? `<h4 class="sub">Trophées débloqués</h4><div class="ret-tro">${tro.map(u => { const I = troInfo(u); return `<button class="tro-cell" data-act="tro-show" data-f="${esc(u.f)}" data-k="${u.k}" data-id="${esc(me)}"${u.secret ? ` data-s="1"` : ""} aria-label="Voir la révélation : ${esc(I.name)}"><span class="ret-pic">${I.svg}</span><span class="ret-txt"><small class="ret-tier">${esc(I.label)}</small><b>${esc(I.name)}</b><small>${esc(I.why)}</small><small class="ret-see">▶ Revoir la révélation</small></span></button>`; }).join("")}</div>` : ""}
     <div class="ret-slot"></div>
     <h4 class="sub">Le podium</h4><ol class="pf-board">${pod}</ol>
     ${sai}
@@ -3534,7 +3534,7 @@ function pfRetourHTML(sh, box, close) {
   st.textContent = `.ret-me{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}.ret-me div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
 .ret-me b{display:block;font-family:var(--font-ui);font-size:1.5rem;color:var(--lumiere)}.ret-me span{font-size:.8rem;color:var(--muted)}
 .ret-seal .ret-wax{width:110px;height:110px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:var(--wax);color:#f3d6c8;font-family:var(--font-display);font-size:2.6rem;box-shadow:0 0 0 6px var(--wax-edge),0 0 40px rgba(210,58,58,.55)}
-.ret-tro{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0}.ret-sai{margin:8px 0}.ret-slot:empty{display:none}`;
+.ret-tro{display:grid;gap:8px;margin:6px 0}.ret-tro .tro-cell{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px}.ret-tro .ret-pic{flex:0 0 96px;width:96px}.ret-tro .ret-pic svg{width:96px!important;height:auto!important;max-width:none!important;margin:0!important;display:block}.ret-tro .ret-txt{display:flex;flex-direction:column;gap:3px;min-width:0}.ret-tro .ret-txt b{font-size:20px;line-height:1.1}.ret-tro .ret-txt small{font-size:14px;color:var(--muted)}.ret-tro .ret-tier{text-transform:uppercase;letter-spacing:.12em;font-size:11px!important;color:var(--lumiere)!important}.ret-tro .ret-see{color:var(--lumiere)!important;font-size:13px!important}.ret-sai{margin:8px 0}.ret-slot:empty{display:none}`;
   document.head.appendChild(st);
 })();
 
