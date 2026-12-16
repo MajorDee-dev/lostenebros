@@ -7266,16 +7266,15 @@ const TRO = [
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
   { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
-const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran", "remontada", "chelem", "styx", "fidele", "intouchable"]; // secrets pas encore validés par Clément (dessins à voir)
+const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran", "intouchable"]; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
   { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
   { id: "fleau", emb: "fleau", metal: "or", name: "Le Fléau", what: "Porteur de Lumière et Roi des Ténèbres la même soirée, à 6 joueurs ou plus", v: x => x.fleau },
   { id: "fantome", emb: "fantome", metal: "argent", name: "Le Fantôme", what: "L'Échappé 3 soirées d'affilée", v: x => x.fanRun >= 3 },
-  { id: "tyran", emb: "tyran", metal: "obs", name: "Le Tyran", what: "4 Rituels gagnés la même soirée, à 6 joueurs ou plus", v: x => x.tyran },
-  { id: "remontada", emb: "remontada", metal: "or", name: "La Remontada", what: "Un Rituel gagné par une équipe dernière, à 9 points ou plus du premier", v: x => x.remontada },
+  { id: "tyran", emb: "tyran", metal: "obs", name: "Le Tyran", what: "6 Rituels gagnés la même soirée, à 6 joueurs ou plus", v: x => x.tyran },
   { id: "chelem", emb: "chelem", metal: "or", name: "Le Grand Chelem", what: "1re place à 3 jeux de cartes ou de dés différents la même soirée", v: x => x.chelem },
-  { id: "styx", emb: "styx", metal: "obs", name: "La Traversée du Styx", what: "Porteur de Lumière avec au moins 6 culs secs la même soirée", v: x => x.styx },
+  { id: "styx", emb: "styx", metal: "obs", name: "La Traversée du Styx", what: "Porteur de Lumière avec au moins 10 culs secs la même soirée", v: x => x.styx },
   { id: "fidele", emb: "fidele", metal: "or", name: "Le Fidèle", what: "Au moins une soirée par mois, 12 mois d'affilée", v: x => x.moisRun >= 12 },
   { id: "intouchable", emb: "intouchable", metal: "argent", name: "L'Intouchable", what: "Une soirée d'au moins 5 parties sans boire une gorgée", v: x => x.intouchable }
 ].filter(z => !TRO_EN_ATTENTE.includes(z.id));
@@ -7310,10 +7309,10 @@ function troStats(id, exclude) {
   let fleau = false, tyran = false, chelem = false, styx = false, intouchable = false;
   mine.forEach(s => { const n = (s.playerIds || []).length, lum = has(s, "Le Porteur de Lumière"), sp = bySo[s.id] || [];
     if (n >= 6 && lum && has(s, "Le Roi des Ténèbres")) fleau = true;
-    if (n >= 6 && (ritW[s.id] || 0) >= 4) tyran = true;
+    if (n >= 6 && (ritW[s.id] || 0) >= 6) tyran = true;
     if (carteW[s.id] && carteW[s.id].size >= 3) chelem = true;
     if (lum || sp.length >= 5) { const t = totals(sp);
-      if (lum && (t.cs[id] || 0) >= 6) styx = true;
+      if (lum && (t.cs[id] || 0) >= 10) styx = true;
       if (sp.filter(p => p.status === "done" && (p.players || []).includes(id)).length >= 5 && !(t.gam[id] || 0)) intouchable = true; } });
   // Le Fidèle : le plus long enchaînement de mois avec au moins une soirée
   const ms = [...new Set(mine.map(s => { const d = new Date(s.date); return d.getFullYear() * 12 + d.getMonth(); }))].sort((a, b) => a - b);
