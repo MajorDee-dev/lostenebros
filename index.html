@@ -556,6 +556,36 @@ html, body { max-width: 100%; } .app { min-width: 0; overflow-wrap: anywhere; }
 @keyframes tro-sheen{to{background-position:-40% 0}}
 @keyframes tro-fade{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.tro-rv *,.tro-rays{animation-duration:.01s!important;animation-delay:0s!important}}
+/* révélation propre à chaque famille (17/12/2026) : rayons le temps de la musique, entrée à elle */
+.tro-rv[data-e] .tro-rays{animation:tro-raysin 5.2s .6s ease-out forwards,tro-spin 40s linear infinite}
+/* entrée propre à chaque famille (remplace tro-rise) */
+.tro-rv[data-e] .tro-pic{animation-duration:2.2s;animation-delay:.3s;animation-fill-mode:forwards;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+.tro-rv[data-e=rv-ghost] .tro-pic{animation-name:rv-ghost;animation-duration:3s}
+.tro-rv[data-e=rv-burst] .tro-pic{animation-name:rv-burst}
+.tro-rv[data-e=rv-crown] .tro-pic{animation-name:rv-crown;animation-timing-function:cubic-bezier(.3,1.4,.5,1)}
+.tro-rv[data-e=rv-sink] .tro-pic{animation-name:rv-sink;animation-duration:2.6s}
+.tro-rv[data-e=rv-wave] .tro-pic{animation-name:rv-wave}
+.tro-rv[data-e=rv-slam] .tro-pic{animation-name:rv-slam;animation-duration:1.2s;animation-timing-function:cubic-bezier(.6,0,.9,.4)}
+.tro-rv[data-e=rv-pages] .tro-pic{animation-name:rv-pages}
+.tro-rv[data-e=rv-tomb] .tro-pic{animation-name:rv-tomb;animation-duration:2.8s}
+.tro-rv[data-e=rv-orbit] .tro-pic{animation-name:rv-orbit;animation-duration:2.6s}
+.tro-rv[data-e=rv-candle] .tro-pic{animation-name:rv-candle;animation-duration:3.4s}
+.tro-rv[data-e=rv-clash] .tro-pic{animation-name:rv-clash;animation-duration:1.6s}
+.tro-rv[data-e=rv-drip] .tro-pic{animation-name:rv-drip;animation-duration:2.6s}
+.tro-rv[data-e=rv-board] .tro-pic{animation-name:rv-board;animation-duration:2.8s}
+@keyframes rv-ghost{0%{opacity:0;filter:blur(18px) grayscale(1)}50%{opacity:.5;filter:blur(6px) grayscale(.6)}100%{opacity:1;filter:none}}
+@keyframes rv-burst{0%{opacity:0;transform:scale(.2);filter:brightness(4) saturate(2)}40%{opacity:1;transform:scale(1.15);filter:brightness(2.2)}100%{opacity:1;transform:none;filter:none}}
+@keyframes rv-crown{0%{opacity:0;transform:translateY(-120vh)}70%{opacity:1;transform:translateY(0) scale(1.05,.95)}85%{transform:translateY(-12px)}100%{opacity:1;transform:none}}
+@keyframes rv-sink{0%{opacity:0;transform:scale(2.4) rotate(-200deg);filter:blur(8px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes rv-wave{0%{opacity:0;transform:translateY(80px) rotate(-6deg);filter:hue-rotate(40deg) blur(6px)}50%{opacity:1;transform:translateY(-14px) rotate(4deg)}75%{transform:translateY(6px) rotate(-2deg)}100%{opacity:1;transform:none;filter:none}}
+@keyframes rv-slam{0%{opacity:0;transform:translateY(-70vh) scale(1.3)}70%{opacity:1;transform:translateY(0) scale(1.08,.9)}80%{transform:translateY(-8px)}100%{opacity:1;transform:none}}
+@keyframes rv-pages{0%{opacity:0;transform:perspective(600px) rotateY(90deg)}60%{opacity:1;transform:perspective(600px) rotateY(-12deg)}100%{opacity:1;transform:none}}
+@keyframes rv-tomb{0%{opacity:0;transform:translateY(40px);filter:brightness(.1)}20%{transform:translate(-3px,40px)}30%{transform:translate(3px,36px)}40%{opacity:.6;transform:translate(-2px,30px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes rv-orbit{0%{opacity:0;transform:rotate(-180deg) scale(.4)}100%{opacity:1;transform:none}}
+@keyframes rv-candle{0%,30%{opacity:0;filter:brightness(0)}100%{opacity:1;filter:none}}
+@keyframes rv-clash{0%{opacity:0;transform:scale(.6)}10%{opacity:1;transform:scale(1.25);filter:brightness(3)}20%{transform:scale(.95) translateX(-6px)}30%{transform:translateX(6px)}40%,100%{opacity:1;transform:none;filter:none}}
+@keyframes rv-drip{0%{opacity:0;clip-path:inset(0 0 100% 0)}100%{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes rv-board{0%,40%{opacity:0;transform:translateY(-40px)}70%{opacity:1;transform:translateY(4px)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.tro-rv .tro-rays{animation:tro-raysin 2.6s .3s ease-out forwards!important}}
 
 /* Coupes de saison */
@@ -7116,7 +7146,7 @@ const themePlayV1 = themePlay, themeRenderV1 = themeRender;
 themePlay = function (id, tier) { if (!CINE[id]) return themePlayV1(id, tier); if (isCup(id)) tier = 3; play("cn-" + id + "-" + tier, cineDur(id, tier), (b, t0) => CINE[id](b, t0, tier), TRATE); };
 themeRender = function (id, tier) { if (!CINE[id]) return themeRenderV1(id, tier); if (isCup(id)) tier = 3; return renderOnce("cn-" + id + "-" + tier, cineDur(id, tier), (b, t0) => CINE[id](b, t0, tier), TRATE); };
 
-return { fanfare, stopMusic, preloadMusic, themePlay: (id, t) => themePlay(id, t), preloadThemes };
+return { fanfare, stopMusic, preloadMusic, themePlay: (id, t) => themePlay(id, t), preloadThemes, dur: (id, t) => CINE[id] ? cineDur(id, isCup(id) ? 3 : t) : THEMES[id] ? TDUR[t] : FDUR[t] };
 })();
 
 /* ---------- Trophées : un objet dessiné par famille (16/12/2026), bronze = l'objet, argent = enrichi, or = forme ultime ---------- */
@@ -7700,6 +7730,58 @@ function troDateFr(d) { if (!d) return ""; const x = new Date(d); return isNaN(x
 function troWear(id, key) { const p = state.players[id]; if (!p) return; put("players", id, Object.assign({}, p, { porte: key })); troCache.icon = {}; }
 
 /* ---------- La révélation, en fin de soirée ou en touchant un trophée ---------- */
+/* Révélation propre à chaque famille : une entrée (CSS) et des particules (canvas) */
+// hauteur (fraction de l'écran) du goulot du sablier : le sable du Revenant s'y arrête
+let RV_NECK = .4;
+const RV = {
+  rev: { name: "Le Revenant", entry: "rv-ghost", n: 140, txt: "Le sable tombe dans le sablier et s'y perd, la silhouette se dessine dans la brume",
+    init: p => { p.x = .5 + (Math.random() - .5) * .08; p.y = -Math.random() * RV_NECK; p.v = .004 + Math.random() * .004; p.r = .6 + Math.random(); }, step: p => { p.y += p.v; p.x += (p.y > RV_NECK - .12 ? (.5 - p.x) * .06 : (Math.random() - .5) * .002); if (p.y > RV_NECK) { p.y = -.05; p.x = .5 + (Math.random() - .5) * .08; } }, col: () => "232,205,150" },
+  phx: { name: "Le Phénix", entry: "rv-burst", n: 120, txt: "Il renaît en flammes : braises qui jaillissent du sol et tourbillonnent",
+    init: p => { p.x = .5 + (Math.random() - .5) * .5; p.y = 1 + Math.random() * .3; p.v = .006 + Math.random() * .01; p.r = 1 + Math.random() * 2.5; p.w = Math.random() * 6; }, step: p => { p.y -= p.v; p.w += .08; p.x += Math.sin(p.w) * .003; if (p.y < -.05) { p.y = 1.05; p.x = .5 + (Math.random() - .5) * .5; } }, col: p => p.r > 2.6 ? "255,220,120" : "255,110,40" },
+  roi: { name: "Le Roi des Ténèbres", entry: "rv-crown", n: 46, txt: "Une fumée noire monte du sol et enveloppe le trône",
+    init: p => { p.x = .2 + Math.random() * .6; p.y = .3 + Math.random() * .9; p.v = .0015 + Math.random() * .003; p.r = 45 + Math.random() * 60; p.w = Math.random() * 6; }, step: p => { p.y -= p.v; p.w += .02; p.x += Math.sin(p.w) * .0015; p.r += .15; if (p.y < -.2) { p.y = 1.2; p.x = .2 + Math.random() * .6; p.r = 30 + Math.random() * 50; } }, shape: "smoke", col: () => "0,0,0" },
+  gou: { name: "Le Gouffre", entry: "rv-sink", n: 110, txt: "Des bulles remontent du fond, tout est aspiré vers le centre",
+    init: p => { const a = Math.random() * 7; p.a = a; p.d = .3 + Math.random() * .6; p.r = 1 + Math.random() * 3; p.v = .003 + Math.random() * .004; }, step: p => { p.d -= p.v; p.a += .02; if (p.d < .02) { p.d = .9; p.a = Math.random() * 7; } p.x = .5 + Math.cos(p.a) * p.d * .6; p.y = .42 + Math.sin(p.a) * p.d * .6; }, shape: "ring", col: () => "230,120,150" },
+  lev: { name: "Le Léviathan", entry: "rv-wave", n: 90, txt: "Une vague d'écume se lève et le monstre jaillit des profondeurs",
+    init: p => { p.x = Math.random(); p.y = 1 + Math.random() * .4; p.v = .002 + Math.random() * .006; p.r = 1 + Math.random() * 3; }, step: p => { p.y -= p.v; p.x += Math.sin(p.y * 12) * .001; if (p.y < .2) { p.y = 1.05; p.x = Math.random(); } }, shape: "ring", col: () => "120,230,225" },
+  con: { name: "Le Conquérant", entry: "rv-slam", n: 110, txt: "L'enseigne est plantée d'un coup sec, des braises rouges s'envolent du champ de bataille",
+    init: p => { p.x = Math.random(); p.y = 1 + Math.random() * .4; p.v = .004 + Math.random() * .008; p.r = .8 + Math.random() * 2.2; p.w = Math.random() * 6; }, step: p => { p.y -= p.v; p.w += .06; p.x += Math.sin(p.w) * .002 + .0008; if (p.y < -.05) { p.y = 1.05; p.x = Math.random(); } }, shape: "ember", col: p => p.r > 2.4 ? "255,200,90" : "230,60,30" },
+  gri: { name: "Le Grimoire", entry: "rv-pages", n: 60, txt: "Des runes lumineuses s'échappent des pages et flottent",
+    init: p => { p.x = .3 + Math.random() * .4; p.y = .5 + Math.random() * .4; p.v = .002 + Math.random() * .003; p.r = 8 + Math.random() * 6; p.g = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"[Math.floor(Math.random() * 24)]; }, step: p => { p.y -= p.v; p.x += (p.x - .5) * .004; if (p.y < 0) { p.y = .6 + Math.random() * .3; p.x = .35 + Math.random() * .3; } }, shape: "rune", col: () => "140,175,255" },
+  cat: { name: "Les Catacombes", entry: "rv-tomb", n: 70, txt: "La pierre tremble, poussière et brume verdâtre au ras du sol",
+    init: p => { p.x = Math.random(); p.y = .75 + Math.random() * .3; p.v = .0006 + Math.random() * .0015; p.r = 20 + Math.random() * 40; p.w = Math.random() * 6; }, step: p => { p.x += p.v; p.w += .01; if (p.x > 1.2) p.x = -.2; }, shape: "mist", col: () => "127,208,176" },
+  moi: { name: "Joueur du mois", entry: "rv-orbit", n: 120, txt: "Le ciel étoilé tourne autour de l'astrolabe, étoiles filantes",
+    init: p => { p.x = Math.random(); p.y = Math.random(); p.r = .4 + Math.random() * 1.6; p.w = Math.random() * 6; p.s = Math.random() < .03; p.v = .01 + Math.random() * .01; }, step: p => { p.w += .05; if (p.s) { p.x += p.v; p.y += p.v * .4; if (p.x > 1.1) { p.x = -.1; p.y = Math.random() * .5; } } }, shape: "star", col: () => "255,240,210" },
+  rit: { name: "L'Élu du Rituel", entry: "rv-candle", n: 26, txt: "Un cercle de bougies s'allume une à une autour de l'élu",
+    init: (p, i, N) => { p.a = i / N * 6.283; p.x = .5 + Math.cos(p.a) * .44; p.y = .36 + Math.sin(p.a) * .3; p.t = i * 4; p.w = Math.random() * 6; }, step: p => { p.t--; p.w += .3; }, shape: "candle", col: () => "255,190,90" },
+  due: { name: "Le Duelliste", entry: "rv-clash", n: 60, txt: "Deux lames se croisent : gerbes d'étincelles au centre",
+    init: p => { p.x = .5; p.y = .42; const a = Math.random() * 7, s = .004 + Math.random() * .012; p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s; p.l = 40 + Math.random() * 40; }, step: p => { p.x += p.vx; p.y += p.vy; p.vy += .0003; if (--p.l < 0) { p.x = .5; p.y = .42; p.l = 40 + Math.random() * 40; const a = Math.random() * 7, s = .004 + Math.random() * .012; p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s; } }, shape: "spark", col: () => "255,225,160" },
+  mar: { name: "Le Martyr", entry: "rv-drip", n: 50, txt: "Le calice déborde : gouttes de vin rouge qui coulent lentement",
+    init: p => { p.x = .35 + Math.random() * .3; p.y = Math.random(); p.v = .002 + Math.random() * .004; p.r = 2 + Math.random() * 2.5; }, step: p => { p.y += p.v; p.v *= 1.01; if (p.y > 1.05) { p.y = .3 + Math.random() * .1; p.v = .002; p.x = .35 + Math.random() * .3; } }, shape: "drop", col: () => "160,10,30" },
+  str: { name: "Le Stratège", entry: "rv-board", n: 64, txt: "Un échiquier se dessine case par case, puis la pièce se pose",
+    init: (p, i) => { p.i = i; p.x = .5 - 4 * BQ() + (i % 8) * BQ(); p.y = .36 - 4 * BQ(true) + Math.floor(i / 8) * BQ(true); p.t = (i % 8 + Math.floor(i / 8)) * 2; }, step: p => { p.t--; }, shape: "square", col: p => ((p.i % 8 + Math.floor(p.i / 8)) % 2) ? "111,208,255" : "35,70,105" },
+};
+// taille d'une case de l'échiquier (carré à l'écran), en fraction de la largeur ou de la hauteur
+function BQ(v) { const side = Math.min(innerWidth * .9, innerHeight * .62, 420) / 8; return v ? side / innerHeight : side / innerWidth; }
+function rvDraw(cx, W, H, P, S, dpr, alpha = 1) {
+  cx.clearRect(0, 0, W, H); cx.globalAlpha = alpha;
+  P.forEach(p => { S.step(p); const c = S.col(p), x = p.x * W, y = p.y * H; cx.save();
+    switch (S.shape) {
+      case "coin": cx.translate(x, y); cx.scale(Math.cos(p.w), 1); cx.fillStyle = `rgba(${c},.9)`; cx.beginPath(); cx.arc(0, 0, p.r * dpr, 0, 7); cx.fill(); break;
+      case "ring": cx.strokeStyle = `rgba(${c},.55)`; cx.lineWidth = dpr; cx.beginPath(); cx.arc(x, y, p.r * dpr, 0, 7); cx.stroke(); break;
+      case "petal": cx.translate(x, y); cx.rotate(p.w); cx.fillStyle = `rgba(${c},.8)`; cx.beginPath(); cx.ellipse(0, 0, p.r * dpr, p.r * dpr * .45, 0, 0, 7); cx.fill(); break;
+      case "rune": cx.fillStyle = `rgba(${c},${Math.min(.9, p.y)})`; cx.shadowColor = `rgb(${c})`; cx.shadowBlur = 10 * dpr; cx.font = `${p.r * dpr}px serif`; cx.fillText(p.g, x, y); break;
+      case "mist": { const g = cx.createRadialGradient(x, y, 0, x, y, p.r * dpr * 2); g.addColorStop(0, `rgba(${c},${.1 + .05 * Math.sin(p.w)})`); g.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = g; cx.fillRect(x - p.r * dpr * 2, y - p.r * dpr * 2, p.r * dpr * 4, p.r * dpr * 4); break; }
+      case "star": cx.fillStyle = `rgba(${c},${p.s ? .95 : .3 + .5 * Math.abs(Math.sin(p.w))})`; cx.beginPath(); cx.arc(x, y, p.r * dpr, 0, 7); cx.fill(); if (p.s) { cx.strokeStyle = `rgba(${c},.4)`; cx.lineWidth = dpr; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - 60 * dpr, y - 24 * dpr); cx.stroke(); } break;
+      case "candle": if (p.t < 0) { const f = 1 + .15 * Math.sin(p.w); cx.fillStyle = "rgba(240,225,200,.8)"; cx.fillRect(x - 3 * dpr, y, 6 * dpr, 16 * dpr); const g = cx.createRadialGradient(x, y - 6 * dpr, 0, x, y - 6 * dpr, 22 * dpr); g.addColorStop(0, `rgba(${c},.5)`); g.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = g; cx.fillRect(x - 22 * dpr, y - 28 * dpr, 44 * dpr, 44 * dpr); cx.fillStyle = "rgba(255,240,180,.95)"; cx.beginPath(); cx.ellipse(x, y - 5 * dpr, 2.5 * dpr, 6 * dpr * f, 0, 0, 7); cx.fill(); } break;
+      case "spark": cx.strokeStyle = `rgba(${c},${Math.min(1, p.l / 40)})`; cx.lineWidth = 1.5 * dpr; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - p.vx * W * 3, y - p.vy * H * 3); cx.stroke(); break;
+      case "drop": cx.fillStyle = `rgba(${c},.85)`; cx.beginPath(); cx.arc(x, y, p.r * dpr, 0, Math.PI); cx.lineTo(x, y - p.r * dpr * 3); cx.closePath(); cx.fill(); break;
+      case "square": if (p.t < 0) { cx.fillStyle = `rgba(${c},${Math.min(c === "35,70,105" ? .55 : .38, -p.t / 25)})`; cx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(BQ() * W) + 1, Math.ceil(BQ(true) * H) + 1); if (p.i === 63 && p.t < -10) { cx.strokeStyle = `rgba(111,208,255,${Math.min(.6, (-p.t - 10) / 25)})`; cx.lineWidth = 2 * dpr; cx.strokeRect((.5 - 4 * BQ()) * W, (.36 - 4 * BQ(true)) * H, 8 * BQ() * W, 8 * BQ(true) * H); } } break;
+      case "smoke": { const R = p.r * dpr, g = cx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, "rgba(0,0,0,.85)"); g.addColorStop(.6, "rgba(8,0,0,.55)"); g.addColorStop(1, "rgba(60,10,10,0)"); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, R, 0, 7); cx.fill(); break; }
+      case "ember": { const g = cx.createRadialGradient(x, y, 0, x, y, p.r * dpr * 3); g.addColorStop(0, `rgba(${c},.95)`); g.addColorStop(1, `rgba(${c},0)`); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, p.r * dpr * 3, 0, 7); cx.fill(); break; }
+      default: cx.fillStyle = `rgba(${c},.8)`; cx.beginPath(); cx.arc(x, y, p.r * dpr, 0, 7); cx.fill();
+    } cx.restore(); });
+}
 function troReveal(u, done) {
   const I = troInfo(u), m = TroArt.METALS[I.metal];
   TroMusic.themePlay(u.f, I.tier);
@@ -7715,7 +7797,12 @@ function troReveal(u, done) {
   const P = Array.from({ length: 60 }, () => ({ x: Math.random(), y: 1 + Math.random() * .6, v: .0012 + Math.random() * .003, r: .6 + Math.random() * 2.2, w: Math.random() * 6 }));
   const draw = () => { cx.clearRect(0, 0, W, H); P.forEach(p => { p.y -= p.v; p.w += .03; if (p.y < -.05) { p.y = 1.05; p.x = Math.random(); }
     const a = Math.max(0, Math.min(1, (1 - p.y) * 1.4)) * (p.y > .1 ? 1 : p.y * 10); cx.fillStyle = `rgba(${m.rc},${(a * .8).toFixed(2)})`; cx.beginPath(); cx.arc((p.x + Math.sin(p.w) * .01) * W, p.y * H, p.r * dpr, 0, 7); cx.fill(); }); raf = requestAnimationFrame(draw); };
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) draw();
+  const S = RV[u.f]; if (S) { el.dataset.e = S.entry; let D = 6; try { D = Math.max(6, TroMusic.dur(u.f, I.tier) || 6); } catch (e) {} el.querySelector(".tro-rays").style.animationDuration = (D - .6) + "s, 40s";
+    const pic = el.querySelector(".tro-pic"); if (pic) { const r = pic.getBoundingClientRect(); RV_NECK = (r.top + r.height * .47) / innerHeight; }
+    const Q = Array.from({ length: S.n }, (_, k) => { const p = {}; S.init(p, k, S.n); return p; }), s0 = Date.now();
+    const loop = () => { const e = (Date.now() - s0) / 1000, a = e < D - .8 ? 1 : Math.max(0, 1 - (e - D + .8) / .8); rvDraw(cx, W, H, Q, S, dpr, a); if (a > 0) raf = requestAnimationFrame(loop); else cx.clearRect(0, 0, W, H); };
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) loop(); }
+  else if (!matchMedia("(prefers-reduced-motion: reduce)").matches) draw();
   if (navigator.vibrate) try { navigator.vibrate([80, 60, 160]); } catch (e) {}
   const t0 = Date.now(); let closed = false;
   el.addEventListener("click", ev => { const wb = ev.target.closest && ev.target.closest(".tro-wear"); if (wb) { troWear(u.who, troKey(u)); wb.textContent = "Trophée porté"; wb.classList.add("on"); return; }
