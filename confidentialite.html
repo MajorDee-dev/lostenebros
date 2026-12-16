@@ -37,6 +37,7 @@ nav.pied{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-
 <tr><td><b>Ton profil</b>, si tu crées ton QR joueur : le prénom de jeu choisi, un code tiré au hasard, un résumé de tes stats (soirées, points, victoires, gorgées et culs secs du jeu)</td><td>Retrouver tes soirées sur tous les téléphones et te classer dans tes cercles. C'est le service que tu demandes en créant ton profil.</td><td>Jusqu'à ce que tu l'effaces depuis l'appli ou que tu en demandes la suppression par e-mail.</td></tr>
 <tr><td><b>Les soirées</b> où joue au moins un profil : date, prénoms de jeu des joueurs, parties, points, gorgées et titres</td><td>Que chaque joueur avec un profil retrouve la soirée chez lui.</td><td>Jusqu'à ce qu'un joueur de la soirée en demande la suppression par e-mail.</td></tr>
 <tr><td><b>Tes cercles</b> : leur nom et la liste des profils membres</td><td>Afficher le classement entre amis.</td><td>Tant qu'un membre y reste.</td></tr>
+<tr><td><b>Un identifiant technique anonyme</b> du téléphone, créé par Firebase</td><td>Protéger la base : seuls les téléphones de l'appli peuvent lire et écrire.</td><td>Tant que l'appli garde ses données sur le téléphone.</td></tr>
 </tbody></table>
 <p>On ne collecte ni nom de famille, ni e-mail, ni numéro de téléphone, ni position, ni photo, ni contacts. Utilise un prénom ou un surnom, jamais ton nom complet.</p>
 <p><b>Les gorgées sont des points de jeu.</b> Elles s'affichent avec ton prénom de jeu dans tes cercles : c'est le but d'un profil. Tu peux arrêter ce partage à tout moment en effaçant ton profil.</p>
@@ -46,10 +47,10 @@ nav.pied{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-
 <p>Les membres d'un cercle voient le prénom de jeu et les stats des autres membres. Les joueurs d'une soirée voient cette soirée. Rien n'est vendu ni utilisé pour de la publicité.</p>
 
 <h2>Où sont les données</h2>
-<p>Les données en ligne sont stockées chez Google Firebase (Cloud Firestore). Le site est servi par GitHub Pages. Les polices de caractères viennent de Google Fonts, et les coupes en 3D utilisent la bibliothèque three.js, chargée depuis cdnjs (Cloudflare) et jsDelivr. Comme tout hébergeur, ces services voient l'adresse IP de ton téléphone quand ils t'envoient leurs fichiers. Google, GitHub et Cloudflare sont des sociétés américaines : leurs transferts de données hors de l'Union européenne sont encadrés par le cadre de protection des données UE–États-Unis (Data Privacy Framework) ou par les clauses types de la Commission européenne.</p>
+<p>Les données en ligne sont stockées chez Google Firebase (Cloud Firestore), dans un centre de données situé dans l'Union européenne. Le site est servi par GitHub Pages. Les polices de caractères viennent de Google Fonts, et les coupes en 3D utilisent la bibliothèque three.js, chargée depuis cdnjs (Cloudflare) et jsDelivr. Comme tout hébergeur, ces services voient l'adresse IP de ton téléphone quand ils t'envoient leurs fichiers. Google, GitHub et Cloudflare sont des sociétés américaines : leurs transferts de données hors de l'Union européenne sont encadrés par le cadre de protection des données UE–États-Unis (Data Privacy Framework) ou par les clauses types de la Commission européenne.</p>
 
 <h2>Sécurité</h2>
-<p>Pour l'instant, la base en ligne n'a pas encore de verrou : quelqu'un qui s'y connaît en informatique et qui trouve son adresse technique pourrait lire ou modifier les prénoms de jeu et les scores. Sa fermeture est en cours. En attendant, n'utilise jamais ton vrai nom complet comme nom de joueur.</p>
+<p>La base en ligne est verrouillée : seuls les téléphones qui utilisent l'appli peuvent lire et écrire, et la forme de chaque donnée envoyée est contrôlée. Aucun système n'est parfait : n'utilise jamais ton vrai nom complet comme nom de joueur.</p>
 
 <h2>Tes droits</h2>
 <p>Tu peux à tout moment consulter, corriger, effacer tes données, t'opposer à leur utilisation ou en demander une copie.</p>
@@ -60,7 +61,7 @@ nav.pied{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-
 </ul>
 
 <h2>Cookies et stockage sur ton téléphone</h2>
-<p>Los Ténébros n'utilise <b>aucun cookie publicitaire, aucun outil de mesure d'audience et aucun pisteur</b>. Ce qu'il range dans ton navigateur (joueurs, soirées, réglages, profil, cercles, questions déjà posées, file d'envoi, copie hors ligne de l'appli) est strictement nécessaire au jeu. Selon la loi et la CNIL, cela ne demande pas de consentement : c'est pour ça qu'il n'y a pas de bandeau à accepter. Pour tout effacer, efface les données du site <b>majordee-dev.github.io</b> dans les réglages de ton navigateur ; tes soirées enregistrées sur ce téléphone disparaissent aussi.</p>
+<p>Los Ténébros n'utilise <b>aucun cookie publicitaire, aucun outil de mesure d'audience et aucun pisteur</b>. Ce qu'il range dans ton navigateur (joueurs, soirées, réglages, profil, cercles, questions déjà posées, file d'envoi, copie hors ligne de l'appli, identifiant de connexion anonyme) est strictement nécessaire au jeu. Selon la loi et la CNIL, cela ne demande pas de consentement : c'est pour ça qu'il n'y a pas de bandeau à accepter. Pour tout effacer, efface les données du site <b>majordee-dev.github.io</b> dans les réglages de ton navigateur ; tes soirées enregistrées sur ce téléphone disparaissent aussi.</p>
 
 <h2>Majeurs uniquement</h2>
 <p>Le jeu est réservé aux personnes de 18 ans ou plus. Nous ne collectons volontairement aucune donnée sur des mineurs.</p>
