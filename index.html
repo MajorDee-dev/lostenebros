@@ -7037,9 +7037,18 @@ function cineStyx(b, t0) {
   riser(b, t - 1.2, 1.2, .04); hit(b, t, .5); const fin = C(r - 12, [0, 7, 12, 16, 19, 24, 28]); choir(b, fin.slice(2, 6), t, 4.4, .03); strings(b, fin, t, 4.4, .014); brass(b, r + 12, t + .1, 3.4, .045); brass(b, r + 16, t + .15, 3.2, .035); warhorn(b, r - 12, t + .2, 3, .045); for (let i = 0; i < 12; i++) pluck(b, fin[(i % 5) + 2] + 12, t + .3 + i * .08, .035);
 }
 
-const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable, due: cineDue, fleau: cineFleau, chelem: cineChelem, styx: cineStyx };
+// G. L'Écrasement : cœur lent, et chaque adversaire écrasé par un BRAAAM, de plus en plus rapprochés. Puis le pied sur la gorge.
+function cineTyran(b, t0) {
+  const r = 36; let t = t0 + .1; sub(b, r, t, 3, .07); demon(b, r, t + .3, 2.6, .025); [0, 1.1, 2.2].forEach(d => heart(b, t + d, .35)); t += 3.1;
+  const gaps = [2.6, 2.1, 1.7, 1.3, 1.0, .8];
+  gaps.forEach((g, i) => { const n = r + [0, 0, 1, 0, 3, 1][i]; hit(b, t, .5 + i * .03); braam(b, n, t, g + .3, .05 + i * .003); braam(b, n + 7, t, g, .025); if (i >= 2) choir(b, C(n, [0, 3, 7]), t, g, .02 + i * .003); if (i >= 3) anvil(b, t, .04); shout(b, t + .05, .04 + i * .008, 40); t += g; });
+  riser(b, t, 1.4, .05); for (let i = 0; i < 8; i++) taiko(b, t + i * .175, .25 + i * .04); t += 1.4;
+  hit(b, t, .7); stomp(b, t, .5); braam(b, r, t, 4.5, .06); braam(b, r + 3, t, 4.5, .035); braam(b, r + 7, t, 4.5, .035); demon(b, r + 12, t, 4, .04); choir(b, C(r + 12, [0, 3, 7, 12, 15]), t, 4.2, .03); gong(b, t, r - 2, .12, 6); cymbal(b, t, 1);
+  t += 4.6; heart(b, t, .35); heart(b, t + 1.4, .2); sub(b, r - 12, t, 2, .06);
+}
+const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable, due: cineDue, fleau: cineFleau, chelem: cineChelem, styx: cineStyx , tyran: cineTyran };
 // durée de chaque morceau (fin du son + une marge), mesurée
-const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7], due: [13.3, 17.3, 23.6], fleau: [20.9, 20.9, 20.9], chelem: [14.9, 14.9, 14.9], styx: [24.3, 24.3, 24.3] };
+const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7], due: [13.3, 17.3, 23.6], fleau: [20.9, 20.9, 20.9], chelem: [14.9, 14.9, 14.9], styx: [24.3, 24.3, 24.3] , tyran: [21.9, 21.9, 21.9] };
 const isCup = id => ["automne", "hiver", "printemps", "ete"].includes(id);
 const cineDur = (id, tier) => CDUR[id][tier - 1];
 // remplace themePlay / themeRender pour les thèmes recomposés ; les autres gardent leur version
