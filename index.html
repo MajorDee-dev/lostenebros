@@ -6867,9 +6867,108 @@ function cineEte(b, t0) {
   for (let i = 0; i < 10; i++) clap(b, t + i * .1, .05); crackle(b, t, 3.4, .045); timpani(b, t, r - 24, .4); cymbal(b, t - .4, .4); whoosh(b, t + 1.5, 1.6, .03);
 }
 
-const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte };
+/* ================= Nouveaux trophées (16/12/2026) : chacun son style, avec des instruments à lui ================= */
+// ---------- instruments nouveaux ----------
+const DCURVE = (() => { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * 9); } return c; })();
+function dist(b, notes, t, dur, vol = .03, cut = 2600) { const ws = AC.createWaveShaper(), f = AC.createBiquadFilter(), g = AC.createGain(), pre = AC.createGain(); ws.curve = DCURVE; pre.gain.value = .5; f.type = "lowpass"; f.frequency.value = cut; f.Q.value = 1.2;
+  notes.forEach(n => [-8, 8].forEach(dt => { const o = osc(b, "sawtooth", hz(n), t, t + dur + .2); o.detune.value = dt; o.connect(pre); })); pre.connect(ws); ws.connect(f); env(g, t, .005, vol, Math.max(0, dur - .04), .06); f.connect(g); voice(b, g, .25); }
+function solo(b, n, t, dur, vol = .022, bend = 0) { const ws = AC.createWaveShaper(), f = AC.createBiquadFilter(), g = AC.createGain(), o = osc(b, "sawtooth", hz(n), t, t + dur + .3); ws.curve = DCURVE; f.type = "lowpass"; f.frequency.value = 3200;
+  if (bend) { o.frequency.setValueAtTime(hz(n), t); o.frequency.linearRampToValueAtTime(hz(n + bend), t + Math.min(.25, dur * .6)); } const l = osc(b, "sine", 6, t, t + dur + .3), lg = AC.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(25, t + dur); l.connect(lg); lg.connect(o.detune);
+  o.connect(ws); ws.connect(f); env(g, t, .01, vol, Math.max(0, dur - .05), .15); f.connect(g); voice(b, g, .45); }
+function k808(b, t, vol = .5) { const o = osc(b, "sine", 60, t, t + 1), g = AC.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .08); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + .9); o.connect(g); voice(b, g, .05); }
+function hat(b, t, vol = .02, open) { noise(b, t, open ? .22 : .035, 8000, vol, "highpass"); }
+function anvil(b, t, vol = .05) { [1, 2.76, 4.07, 5.93].forEach((p, k) => { const o = osc(b, "square", 820 * p, t, t + .6), g = AC.createGain(); g.gain.setValueAtTime(vol / (k + 1), t); g.gain.exponentialRampToValueAtTime(.0003, t + .5 - k * .08); o.connect(g); voice(b, g, .4); }); noise(b, t, .02, 6000, vol, "highpass"); }
+function whistle(b, n, t, dur, vol = .045) { const o = osc(b, "sine", hz(n), t, t + dur + .3), g = AC.createGain(), l = osc(b, "sine", 5.6, t, t + dur + .3), lg = AC.createGain();
+  o.frequency.setValueAtTime(hz(n - 1.5), t); o.frequency.exponentialRampToValueAtTime(hz(n), t + .07); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(hz(n) * .012, t + Math.min(.6, dur)); l.connect(lg); lg.connect(o.frequency);
+  env(g, t, .04, vol, Math.max(0, dur - .08), .12); o.connect(g); voice(b, g, .9); noise(b, t, dur, hz(n), vol * .06, "bandpass"); }
+function twang(b, n, t, vol = .05, echo = 1) { [0, .27, .54].slice(0, echo ? 3 : 1).forEach((d, k) => { const o = osc(b, "sawtooth", hz(n), t + d, t + d + 1.4), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = "lowpass"; f.Q.value = 6;
+  f.frequency.setValueAtTime(3800, t + d); f.frequency.exponentialRampToValueAtTime(500, t + d + .35); o.frequency.setValueAtTime(hz(n), t + d); o.frequency.setValueAtTime(hz(n), t + d + .15); o.frequency.linearRampToValueAtTime(hz(n - .4), t + d + .5); o.frequency.linearRampToValueAtTime(hz(n + .3), t + d + .9);
+  g.gain.setValueAtTime(vol * [1, .45, .2][k], t + d); g.gain.exponentialRampToValueAtTime(.0005, t + d + 1.2); o.connect(f); f.connect(g); voice(b, g, .5); }); }
+function whip(b, t, vol = .09) { const len = Math.floor(AC.sampleRate * .12), bf = AC.createBuffer(1, len, AC.sampleRate), d = bf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(i / len, 3);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = bf; f.type = "highpass"; f.frequency.value = 2500; g.gain.value = vol; s.connect(f); f.connect(g); voice(b, g, .6); s.start(t); b.src.push(s); noise(b, t + .12, .02, 4000, vol * 1.4, "highpass"); }
+function koto(b, n, t, vol = .05, bend = 0) { const o = osc(b, "sawtooth", hz(n), t, t + 2.2), o2 = osc(b, "triangle", hz(n) * 2, t, t + 1), f = AC.createBiquadFilter(), g = AC.createGain(), g2 = AC.createGain(); f.type = "lowpass"; f.Q.value = 3;
+  f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(900, t + .5); if (bend) { o.frequency.setValueAtTime(hz(n), t + .25); o.frequency.linearRampToValueAtTime(hz(n + bend), t + .55); }
+  g2.gain.value = .3; o2.connect(g2); g2.connect(f); o.connect(f); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + 2); f.connect(g); voice(b, g, .55); }
+function shaku(b, n, t, dur, vol = .045) { const o = osc(b, "sine", hz(n), t, t + dur + .4), o2 = osc(b, "triangle", hz(n), t, t + dur + .4), g = AC.createGain(), g2 = AC.createGain(), l = osc(b, "sine", 4.8, t, t + dur + .4), lg = AC.createGain();
+  o.frequency.setValueAtTime(hz(n - 1), t); o.frequency.linearRampToValueAtTime(hz(n), t + .35); o2.frequency.setValueAtTime(hz(n - 1), t); o2.frequency.linearRampToValueAtTime(hz(n), t + .35);
+  lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + dur * .5); lg.gain.linearRampToValueAtTime(hz(n) * .015, t + dur); l.connect(lg); lg.connect(o.frequency); g2.gain.value = .25; o2.connect(g2); g2.connect(g); o.connect(g);
+  env(g, t, .18, vol, Math.max(0, dur - .3), .35); voice(b, g, .8); noise(b, t, .25, hz(n) * 2, vol * .5, "bandpass"); noise(b, t + .1, dur, hz(n) * 3, vol * .08, "bandpass"); }
+function gong(b, t, n = 38, vol = .09, len = 6) { [1, 1.48, 2.03, 2.74, 3.41, 4.17].forEach((p, k) => { const o = osc(b, "sine", hz(n) * p, t, t + len), g = AC.createGain(), l = osc(b, "sine", .7 + k * .3, t, t + len), lg = AC.createGain(); lg.gain.value = 3; l.connect(lg); lg.connect(o.detune);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol / (k + 1.5), t + .05 + k * .12); g.gain.exponentialRampToValueAtTime(.0003, t + len - k * .5); o.connect(g); voice(b, g, .8); }); noise(b, t, .08, 900, vol * .4); }
+function sq(b, n, t, dur, vol = .02, type = "square") { vol *= 2.2; const o = osc(b, type, hz(n), t, t + dur), g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * .7, t + dur * .5); g.gain.setValueAtTime(0, t + dur * .95); o.connect(g); voice(b, g, .08); }
+function coin(b, t, vol = .02) { sq(b, 83, t, .06, vol); sq(b, 88, t + .06, .22, vol); }
+function bandoneon(b, notes, t, dur, vol = .02) { notes.forEach(n => { const f = AC.createBiquadFilter(), g = AC.createGain(), tr = AC.createGain(), l = osc(b, "sine", 5.2, t, t + dur + .3), lg = AC.createGain(); f.type = "bandpass"; f.frequency.value = Math.min(2600, hz(n) * 3); f.Q.value = .7;
+  [-6, 5].forEach(dt => { const o = osc(b, "sawtooth", hz(n), t, t + dur + .3); o.detune.value = dt; o.connect(f); }); const q = osc(b, "square", hz(n) / 2, t, t + dur + .3), qg = AC.createGain(); qg.gain.value = .3; q.connect(qg); qg.connect(f);
+  lg.gain.value = .15; tr.gain.value = .85; l.connect(lg); lg.connect(tr.gain); f.connect(tr); env(g, t, .06, vol, Math.max(0, dur - .1), .12); tr.connect(g); voice(b, g, .4); }); }
+function stab(b, notes, t, vol = .03) { notes.forEach(n => { const o = osc(b, "triangle", hz(n), t, t + .3), g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + .18); o.connect(g); voice(b, g, .3); }); noise(b, t, .02, 1500, vol * .5); }
+function violin(b, n, t, dur, vol = .035, from) { const g = AC.createGain(), f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 3000; const o = osc(b, "sawtooth", hz(n), t, t + dur + .3), l = osc(b, "sine", 6.4, t, t + dur + .3), lg = AC.createGain();
+  if (from != null) { o.frequency.setValueAtTime(hz(from), t); o.frequency.exponentialRampToValueAtTime(hz(n), t + .25); } lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(18, t + dur); l.connect(lg); lg.connect(o.detune); o.connect(f); env(g, t, .12, vol, Math.max(0, dur - .15), .2); f.connect(g); voice(b, g, .55); }
+function kalimba(b, n, t, vol = .05) { [[1, 1], [5.95, .18]].forEach(([p, a]) => { if (hz(n) * p > AC.sampleRate * .45) return; const o = osc(b, "sine", hz(n) * p, t, t + 2), g = AC.createGain(); g.gain.setValueAtTime(vol * a, t); g.gain.exponentialRampToValueAtTime(.0003, t + (p > 1 ? .15 : 1.6)); o.connect(g); voice(b, g, .5); }); noise(b, t, .006, 3000, vol * .4, "bandpass"); }
+function revn(b, n, t, dur, vol = .04) { [[1, 1], [2, .3], [3, .12]].forEach(([p, a]) => { const o = osc(b, "triangle", hz(n) * p, t, t + dur + .05), g = AC.createGain(); g.gain.setValueAtTime(.0002, t); g.gain.exponentialRampToValueAtTime(vol * a, t + dur); g.gain.linearRampToValueAtTime(.0001, t + dur + .03); o.connect(g); voice(b, g, .9); }); }
+function rewind(b, t, dur, vol = .04) { const o = osc(b, "sawtooth", 900, t, t + dur), f = AC.createBiquadFilter(), g = AC.createGain(); o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(60, t + dur); f.type = "lowpass"; f.frequency.value = 2200; env(g, t, .05, vol, dur - .1, .05); o.connect(f); f.connect(g); voice(b, g, .2); swell(b, t, dur, 1500, vol * .6, "bandpass"); }
+function lofi(b) { const f1 = AC.createBiquadFilter(), f2 = AC.createBiquadFilter(), g = AC.createGain(); f1.type = "highpass"; f1.frequency.value = 380; f2.type = "lowpass"; f2.frequency.value = 2400; f1.connect(f2); f2.connect(g); g.connect(b.dry); const w = AC.createGain(); w.gain.value = .6; g.connect(w); w.connect(b.wet); return { dry: f1, wet: f1, src: b.src, g }; }
+function ping(b, t, n = 84, vol = .04) { [0, .5, 1, 1.5].forEach((d, k) => { const o = osc(b, "sine", hz(n), t + d, t + d + 1.4), g = AC.createGain(); g.gain.setValueAtTime(vol * Math.pow(.45, k), t + d); g.gain.exponentialRampToValueAtTime(.0003, t + d + 1.2); o.connect(g); voice(b, g, 1); }); }
+function drip(b, t, vol = .03) { const o = osc(b, "sine", 700, t, t + .12), g = AC.createGain(); o.frequency.setValueAtTime(600 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(1800, t + .06); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + .1); o.connect(g); voice(b, g, 1); }
+function didg(b, n, t, dur, vol = .05) { const o = osc(b, "sawtooth", hz(n), t, t + dur + .3), f = AC.createBiquadFilter(), g = AC.createGain(), l = osc(b, "sine", 1.6, t, t + dur + .3), lg = AC.createGain(); f.type = "bandpass"; f.Q.value = 4; f.frequency.value = 500; lg.gain.value = 320; l.connect(lg); lg.connect(f.frequency);
+  o.connect(f); env(g, t, .4, vol, Math.max(0, dur - .8), .5); f.connect(g); voice(b, g, .5); }
+function bubbles(b, t, dur, vol = .02) { for (let i = 0; i < dur * 9; i++) { const tt = t + Math.random() * dur, o = osc(b, "sine", 400, tt, tt + .1), g = AC.createGain(); o.frequency.setValueAtTime(300 + Math.random() * 500, tt); o.frequency.exponentialRampToValueAtTime(1400 + Math.random() * 900, tt + .07); g.gain.setValueAtTime(vol, tt); g.gain.exponentialRampToValueAtTime(.0003, tt + .08); o.connect(g); voice(b, g, .7); } }
+function gear(b, t, vol = .03) { noise(b, t, .01, 2800, vol, "bandpass"); noise(b, t + .015, .008, 5200, vol * .6, "highpass"); }
+function cuckoo(b, t, vol = .045) { [[79, 0], [75, .22]].forEach(([n, d]) => { const o = osc(b, "sine", hz(n), t + d, t + d + .3), o2 = osc(b, "triangle", hz(n), t + d, t + d + .3), g = AC.createGain(), g2 = AC.createGain(); g2.gain.value = .3; o2.connect(g2); g2.connect(g); env(g, t + d, .02, vol, .12, .06); o.connect(g); voice(b, g, .4); }); }
+function scratch(b, t, vol = .06) { const o = osc(b, "sawtooth", 300, t, t + .35), f = AC.createBiquadFilter(), g = AC.createGain(); o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(70, t + .3); f.type = "bandpass"; f.frequency.value = 900; env(g, t, .01, vol, .25, .05); o.connect(f); f.connect(g); voice(b, g, .2); noise(b, t, .3, 1200, vol * .5, "bandpass"); }
+function steel(b, t, vol = .05) { [3100, 4700, 6900].forEach((f0, k) => { if (f0 > AC.sampleRate * .45) return; const o = osc(b, "sine", f0 * (1 + Math.random() * .02), t, t + 1), g = AC.createGain(); g.gain.setValueAtTime(vol / (k + 1), t); g.gain.exponentialRampToValueAtTime(.0003, t + .7 - k * .15); o.connect(g); voice(b, g, .6); }); noise(b, t, .04, 5000, vol * .8, "highpass"); }
+
+/* ---------- Le Martyr : tango tragique. Bandonéon, rythme 3-3-2, violon qui glisse, piano en coups secs, et le « pam » final ---------- */
+function cineMar(b, t0, tier) {
+  const r = 50, s = .19; let t = t0 + .1; bandoneon(b, [r - 12, r - 5], t, 1.3, .022); violin(b, r + 15, t + .3, 1.1, .035, r + 3); t += 1.6;
+  const prog = [[r, IV.m], [r - 5, IV.m], [r - 7, IV.M], [r - 5, IV.d7], [r, IV.m], [r + 3, IV.M], [r - 2, IV.d7], [r - 5, IV.d7]];
+  const n = tier === 1 ? 4 : tier === 2 ? 6 : 8;
+  for (let k = 0; k < n; k++) { const [cr, iv] = prog[k], tb = t + k * 8 * s, ch = C(cr, iv); [0, 3, 6].forEach(i => { stab(b, ch, tb + i * s, .03); upright(b, cr - 24 + (i === 6 ? 7 : 0), tb + i * s, .12); }); bandoneon(b, C(cr - 12, iv).slice(0, 3), tb, 8 * s * .95, .012); if (k % 2) [4, 5].forEach(i => clack(b, tb + i * s, .025)); }
+  const mel = [[74, 3], [73, 1], [74, 2], [77, 2], [76, 3], [74, 1], [72, 4], [70, 3], [69, 1], [70, 2], [74, 2], [73, 6], [null, 2], [77, 3], [76, 1], [77, 2], [81, 2], [79, 3], [77, 1], [76, 4], [74, 3], [73, 1], [74, 2], [70, 2], [69, 8]];
+  const cut = n === 4 ? 13 : n === 6 ? 20 : 25; line(b, t, s, mel.slice(0, cut), (bb, nn, tt, d) => (tier >= 3 ? violin(bb, nn, tt, d * .95, .035) : bandoneon(bb, [nn - 12], tt, d * .9, .028))); if (tier >= 3) line(b, t, s, mel, (bb, nn, tt, d) => bandoneon(bb, [nn - 24], tt, d * .9, .014));
+  t += n * 8 * s;
+  // le « pam » final, silence, puis le dernier soupir du bandonéon
+  const fin = C(r - 12, tier >= 3 ? [0, 7, 12, 15, 19] : [0, 7, 12, 15]); fin.forEach(x => stab(b, [x, x + 12], t, .04)); upright(b, r - 24, t, .16); k808(b, t, .3); if (tier >= 2) violin(b, r + 27, t, .5, .04, r + 15);
+  if (tier >= 2) { bandoneon(b, C(r - 12, [0, 3, 7]), t + 1, 2, .018); pour(b, t + 1.1, 1.1, .03); }
+}
+/* ---------- Le Fantôme : un vieux disque des années 20 qui joue tout seul dans la maison vide. Il grésille, s'éteint, revient, et un thérémine chante par-dessus ---------- */
+function cineFantome(b, t0) {
+  const r = 55, bt = .25; let t = t0 + .1; const old = lofi(b), G = old.g.gain; crackle(b, t, 15, .04); scratch(b, t, .04); t += .5;
+  G.setValueAtTime(1, t); G.linearRampToValueAtTime(.2, t + 3.2); G.linearRampToValueAtTime(1, t + 4.4); G.linearRampToValueAtTime(.15, t + 7.5); G.linearRampToValueAtTime(1, t + 8.6);
+  const prog = [[r, IV.M], [r, IV.M], [r + 9, IV.d7], [r + 9, IV.d7], [r + 2, IV.d7], [r + 2, IV.d7], [r + 7, IV.d7], [r + 7, IV.d7], [r, IV.M], [r - 3, IV.d7], [r + 2, IV.m7], [r + 7, IV.d7]];
+  prog.forEach(([cr, iv], k) => { const tb = t + k * 4 * bt; upright(old, cr - 12, tb, .14); upright(old, cr - 5, tb + 2 * bt, .12); [1, 3].forEach(i => C(cr, iv).forEach(n => piano(old, n, tb + i * bt, .02))); [0, 1, 2, 3].forEach(i => brush(old, tb + i * bt, .03)); });
+  const mel = [[79, 1.5], [78, .5], [79, 1], [76, 1], [72, 2], [74, 2], [76, 1.5], [75, .5], [76, 1], [72, 1], [69, 4], [74, 1.5], [73, .5], [74, 1], [71, 1], [67, 2], [69, 2], [71, 1], [72, 1], [74, 1], [79, 1], [76, 4]];
+  line(b === b ? old : b, t, bt, mel, (bb, n, tt, d) => mute(bb, n - 12, tt, d * .9, .05)); t += 48 * bt;
+  // le thérémine du fantôme, en clair, au-dessus du disque
+  [[t - 9, 76, 84, 2.6], [t - 5, 84, 79, 2.4], [t - 2.2, 79, 91, 2]].forEach(([tt, a, z, d]) => { glide(b, a, z, tt, d, .02); });
+  // le disque ralentit et s'arrête
+  G.setValueAtTime(1, t); G.linearRampToValueAtTime(.0001, t + 1.6); scratch(b, t + .2, .05); const o = osc(b, "sine", hz(r + 12), t, t + 2.4), g = AC.createGain(); o.frequency.exponentialRampToValueAtTime(hz(r - 24), t + 2); env(g, t, .05, .03, 1.6, .5); o.connect(g); voice(b, g, .5);
+  glide(b, r + 31, r + 43, t + 1.4, 2.6, .018); bell(b, r + 31, t + 3.4, .015);
+}
+/* ---------- Le Fidèle : un automate à horloge. Les rouages, un air de kalimba qui tourne en boucle, le balancier, et douze coucous pour douze mois ---------- */
+function cineFidele(b, t0) {
+  const r = 62, bt = .3; let t = t0 + .1; for (let i = 0; i < 8; i++) gear(b, t + i * .09, .04); t += .9;
+  const loop = [[0, .5], [4, .5], [7, .5], [12, .5], [11, .5], [7, .5], [9, 1], [5, .5], [9, .5], [12, .5], [14, .5], [12, .5], [9, .5], [11, 1]];
+  for (let rep = 0; rep < 3; rep++) { const tr = t + rep * 8 * bt; line(b, tr, bt, loop.map(([d, l]) => [r + d + (rep === 2 ? 2 : 0), l]), (bb, n, tt) => kalimba(bb, n, tt, .045)); for (let i = 0; i < 16; i++) { gear(b, tr + i * bt / 2, .02); if (i % 2 === 0) clack(b, tr + i * bt / 2, .02); } upright(b, r - 24 + (rep === 2 ? 2 : 0), tr, .12); upright(b, r - 17 + (rep === 2 ? 2 : 0), tr + 4 * bt, .1); }
+  line(b, t + 8 * bt, bt * 2, [[74, 2], [76, 1], [79, 1], [78, 2], [76, 2], [81, 4]], (bb, n, tt, d) => flute(bb, n, tt, d * .95, .025)); t += 24 * bt;
+  // douze coucous, de plus en plus vite
+  let tc = t + .2; for (let i = 0; i < 12; i++) { cuckoo(b, tc, .04); gear(b, tc - .05, .03); tc += Math.max(.32, .55 - i * .03); }
+  const fin = C(r - 12, [0, 7, 12, 16, 19, 23]); fin.forEach((n, i) => kalimba(b, n + 12, tc + i * .06, .04)); strings(b, fin, tc, 3, .01); bell(b, r + 12, tc, .04); gear(b, tc + 1.6, .04);
+}
+/* ---------- L'Intouchable : le dojo. Le gong, la flûte shakuhachi pleine de souffle, le koto qui plie les notes. Le temps s'arrête, une lame chante, et rien ne le touche ---------- */
+function cineIntouchable(b, t0) {
+  const r = 62; let t = t0 + .1; gong(b, t, 38, .1, 6); t += 1.4;
+  const PEN = [0, 1, 5, 7, 8], dg = d => r + PEN[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5);
+  [[0, 0], [2, .45], [4, .9], [5, 1.2], [7, 1.5], [4, 2.1], [5, 2.4], [3, 3]].forEach(([d, dt], i) => koto(b, dg(d) - 12, t + dt, .045, i === 3 ? 1 : 0));
+  line(b, t + 3.2, .42, [[dg(5), 3], [dg(4), 1], [dg(5), 2], [dg(7), 2], [dg(6), 4], [dg(5), 1], [dg(4), 1], [dg(2), 2], [dg(3), 6]], (bb, n, tt, d) => shaku(bb, n - 12, tt, d * .95, .05));
+  for (let i = 0; i < 12; i++) koto(b, dg([0, 2, 3, 2][i % 4]) - 24, t + 3.2 + i * .84, .03); t += 3.2 + 22 * .42;
+  // le temps s'arrête : silence, une lame qui chante, puis le gong
+  t += .5; steel(b, t, .05); glassh(b, r + 24, t, 2.4, .02); glide(b, r + 31, r + 32, t + .1, 2, .01); t += 1.6;
+  gong(b, t, 36, .11, 6); koto(b, dg(10) - 12, t + .4, .05); koto(b, dg(7) - 12, t + .55, .04); shaku(b, dg(5) - 12, t + .8, 2.6, .04);
+}
+
+const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable };
 // durée de chaque morceau (fin du son + une marge), mesurée
-const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6] };
+const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7] };
 const isCup = id => ["automne", "hiver", "printemps", "ete"].includes(id);
 const cineDur = (id, tier) => CDUR[id][tier - 1];
 // remplace themePlay / themeRender pour les thèmes recomposés ; les autres gardent leur version
