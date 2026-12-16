@@ -8701,6 +8701,93 @@ const TITLE_SFX = { "Le Porteur de Lumière": "lum", "Le Roi des Ténèbres": "t
   "Flash": "flash", "Jamy": "jamy", "Le Gaulois réfractaire": "gaulois", "Le Saumon": "saumon", "Wanted": "wanted", "Anton Ego": "ego", "Robespierre": "robespierre" };
 // volume par bruitage, pour qu'ils sonnent tous à peu près aussi fort
 const SFX_GAIN = { bouh: 1, merde: 2, bluff: 2, dory: 3.5, bouffon: 3, bucheron: 1.4, applause: 5, flash: 4, saumon: 1.6, jamy: 0.35, ego: 1.5, wanted: 1.3, gaulois: 1.2, robespierre: 1.3 };
+/* Bruitages des titres du Rituel (choisis par Clément le 16/12) */
+// réverbération simple : réponse impulsionnelle en bruit qui décroît
+function tVerb(c, secs = 1.8, mix = 0.35) {
+  const ctx = c.ctx, len = Math.floor(ctx.sampleRate * secs), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
+  const cv = ctx.createConvolver(); cv.buffer = ir; const g = ctx.createGain(); g.gain.value = mix; cv.connect(g).connect(c.out || ctx.destination); return cv;
+}
+// joue fn en envoyant aussi le son dans la réverbération
+function tWet(c, verb, fn) { const ctx = c.ctx, bus = ctx.createGain(); bus.connect(c.out || ctx.destination); bus.connect(verb); const o = c.out; c.out = bus; try { fn(); } finally { c.out = o; } }
+// explosion : coup grave + souffle qui s'étouffe + débris
+function tBoom(c, at, big = 1) {
+  tone(c, 90, at, 1.2 * big, "sine", 0.9, 28); tone(c, 55, at, 1.6 * big, "triangle", 0.5, 25);
+  hiss(c, at, 2.2 * big, 1800, 1, "lowpass", 80); hiss(c, at, 0.25, 4000, 0.6, "highpass");
+  for (let i = 0; i < 9; i++) hiss(c, at + 0.4 + Math.random() * 1.2, 0.05, 2000 + Math.random() * 3000, 0.08, "bandpass");
+}
+// cloche : partiels inharmoniques
+function tBell(c, f, at, dur = 2, vol = 0.25) { [[1, 1], [2.76, 0.45], [5.4, 0.25], [8.9, 0.12], [0.5, 0.3]].forEach(([m, a]) => tone(c, f * m, at, dur * (m > 2 ? 0.5 : 1), "sine", vol * a)); }
+// maillons de chaîne
+function tChain(c, at, n = 6, spread = 0.5) { for (let i = 0; i < n; i++) { const t = at + Math.random() * spread, f = 2500 + Math.random() * 2500; tone(c, f, t, 0.12, "triangle", 0.12, f * 0.97); tone(c, f * 1.47, t, 0.07, "sine", 0.06); hiss(c, t, 0.03, 6000, 0.15, "highpass"); } }
+// voix de cuivre (trompette) : dent de scie filtrée avec attaque
+function tBrass(c, f, at, d, vol = 0.3) {
+  const ctx = c.ctx, t = c.t0 + at, o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = "sawtooth"; o2.type = "sawtooth"; o.frequency.value = f; o2.frequency.value = f * 1.004; lp.type = "lowpass";
+  lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.linearRampToValueAtTime(f * 6, t + 0.06); lp.frequency.linearRampToValueAtTime(f * 3.5, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol * 0.8, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(lp); o2.connect(lp); lp.connect(g).connect(c.out || ctx.destination); [o, o2].forEach(x => { x.start(t); x.stop(t + d + 0.05); });
+}
+// tic-tac
+function tTick(c, at, hi) { tone(c, hi ? 3200 : 2400, at, 0.025, "square", 0.08); hiss(c, at, 0.02, hi ? 5000 : 3500, 0.25, "bandpass"); }
+// gros ding de jeu télé
+function tDing(c, f, at, vol = 0.25) { tone(c, f, at, 0.9, "triangle", vol); tone(c, f * 2, at, 0.6, "sine", vol * 0.5); tone(c, f * 3, at, 0.3, "sine", vol * 0.2); }
+// bourdon lumineux : dents de scie désaccordées, filtre qui s'ouvre, léger battement
+function tHum(c, notes, at, d, vol = 0.12, open = 4000) {
+  const ctx = c.ctx, t = c.t0 + at, lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = "lowpass"; lp.Q.value = 3;
+  lp.frequency.setValueAtTime(200, t); lp.frequency.exponentialRampToValueAtTime(open, t + 0.35); lp.frequency.exponentialRampToValueAtTime(open * 0.4, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.25); g.gain.setValueAtTime(vol * 0.8, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  lp.connect(g).connect(c.out || ctx.destination);
+  notes.forEach(n => [0.994, 1, 1.006].forEach(dt => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(n * dt * 0.5, t); o.frequency.exponentialRampToValueAtTime(n * dt, t + 0.3); o.connect(lp); o.start(t); o.stop(t + d + 0.05); }));
+}
+// grand embrasement : souffle grave qui s'ouvre (FWOUMPH), puis la flamme gronde et crépite
+function tBlaze(c, at, d = 2.5, vol = 0.8) {
+  const ctx = c.ctx, t = c.t0 + at, src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = noiseBuffer(ctx, d + 0.2);
+  lp.type = "lowpass"; lp.Q.value = 1.5; lp.frequency.setValueAtTime(80, t); lp.frequency.exponentialRampToValueAtTime(3500, t + 0.18); lp.frequency.exponentialRampToValueAtTime(700, t + 0.7); lp.frequency.linearRampToValueAtTime(500, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 1.6, t + 0.12); g.gain.exponentialRampToValueAtTime(vol * 0.6, t + 0.8); g.gain.setValueAtTime(vol * 0.6, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(lp).connect(g).connect(c.out || ctx.destination); src.start(t); src.stop(t + d + 0.2);
+  tone(c, 70, at, 0.6, "sine", vol * 0.7, 38);
+  for (let i = 0; i < d * 22; i++) { const at2 = at + 0.25 + Math.random() * (d - 0.4); hiss(c, at2, 0.012 + Math.random() * 0.02, 2000 + Math.random() * 5000, 0.08 + Math.random() * 0.18, "bandpass"); }
+}
+// timbale
+function tTimp(c, f, at, vol = 0.6) { tone(c, f * 1.6, at, 0.04, "sine", vol * 0.5, f); tone(c, f, at, 1.2, "sine", vol, f * 0.97); hiss(c, at, 0.15, 300, vol * 0.4, "lowpass"); }
+Object.assign(SFX, {
+  // K : la lame s'allume comme une torche magique : « vwiiiing » qui monte, bourdonnement qui reste, la flamme crépite
+  t_excaK(c) { const v = tVerb(c, 2, 0.35); tWet(c, v, () => { tone(c, 150, 0, 0.45, "sawtooth", 0.18, 900); tone(c, 152, 0, 0.45, "sawtooth", 0.15, 906);
+    tHum(c, [880, 1320], 0.4, 2.4, 0.09, 7000); tBlaze(c, 0.4, 2.2, 0.4); tone(c, 55, 0.4, 1.5, "sine", 0.45, 45); }); },
+  // A : la mèche grésille, accélère… BOUM
+  t_kamiA(c) { for (let i = 0; i < 36; i++) hiss(c, i * 0.04 + Math.random() * 0.02, 0.03, 3000 + Math.random() * 4000, 0.12 + i * 0.006, "highpass"); hiss(c, 0, 1.5, 5000, 0.08, "highpass");
+    [0.3, 0.75, 1.1, 1.3].forEach(at => tTick(c, at, true)); tBoom(c, 1.55, 1.2); },
+  // A : le vent, la boussole qui tourne (cliquetis), et une flûte lointaine pentatonique
+  t_marcoA(c) { hiss(c, 0, 3.6, 500, 0.18, "bandpass", 900); for (let i = 0; i < 14; i++) tTick(c, 0.1 + i * 0.06 * (1 + i * 0.08), false);
+    const v = tVerb(c, 2.5, 0.45); tWet(c, v, () => [[587, 1.2, 0.3], [659, 1.5, 0.3], [784, 1.8, 0.45], [880, 2.25, 0.3], [784, 2.55, 0.3], [659, 2.85, 0.9]].forEach(([f, at, d]) => { tone(c, f, at, d, "sine", 0.16); tone(c, f * 2, at, d * 0.6, "sine", 0.02); hiss(c, at, 0.08, f * 3, 0.05); })); tone(c, 147, 1.2, 2.6, "triangle", 0.08); },
+  // A : trois coups de pinceau, puis « ta-da » d'accordéon musette
+  t_picaA(c) { [0, 0.3, 0.55].forEach((at, i) => hiss(c, at, 0.22, 1200 + i * 400, 0.35, "bandpass", 3000 + i * 800));
+    const acc = (f, at, d) => [1, 1.003, 2].forEach((m, i) => tone(c, f * m, at, d, i === 2 ? "square" : "sawtooth", i === 2 ? 0.03 : 0.07));
+    [[523, 1.0, 0.15], [659, 1.15, 0.15], [784, 1.3, 0.15], [1047, 1.5, 1.1]].forEach(([f, at, d]) => { acc(f, at, d); acc(f * 0.75, at, d); }); tone(c, 131, 1.5, 1.1, "triangle", 0.2); },
+  // A : bips de minuterie qui accélèrent, la pince coupe le fil… silence… petit accord de soulagement
+  t_demiA(c) { let t = 0, g = 0.4; for (let i = 0; i < 12; i++) { tone(c, 1760, t, 0.06, "square", 0.08); t += g; g *= 0.8; }
+    hiss(c, t + 0.05, 0.05, 5000, 0.6, "highpass"); tone(c, 3000, t + 0.05, 0.04, "triangle", 0.2);
+    const ok = t + 0.6; [523, 659, 784, 1047].forEach((f, i) => tone(c, f, ok + i * 0.05, 1.3, "triangle", 0.12)); hiss(c, ok - 0.15, 0.8, 600, 0.12, "lowpass"); },
+  // B : carillon suisse (quatre notes), mécanisme d'horlogerie, puis le clic final
+  t_horlB(c) { const v = tVerb(c, 2.5, 0.4); tWet(c, v, () => [[659, 0], [523, 0.4], [587, 0.8], [392, 1.2]].forEach(([f, at]) => tBell(c, f, at, 1.6, 0.2)));
+    for (let i = 0; i < 12; i++) tone(c, 4000 + (i % 3) * 700, 1.9 + i * 0.05, 0.02, "square", 0.04); tone(c, 1500, 2.6, 0.02, "square", 0.22); hiss(c, 2.6, 0.03, 4500, 0.5, "highpass"); tone(c, 2093, 2.8, 0.9, "sine", 0.1); },
+  // B : le tableau se retourne (8 « clac » de panneaux), et le grand « DING DING DING » de la bonne réponse
+  t_sondB(c) { for (let i = 0; i < 8; i++) { hiss(c, i * 0.11, 0.06, 1200, 0.4, "bandpass"); tone(c, 220 + i * 30, i * 0.11, 0.05, "square", 0.08); }
+    [1.1, 1.4, 1.7].forEach(at => { tDing(c, 1319, at, 0.2); tDing(c, 1661, at, 0.14); }); [523, 659, 784, 1047].forEach(f => tBrass(c, f, 2.1, 1.3, 0.1)); },
+  // B : chaîne, boulet qui tombe, et un tuba désolé qui descend en traînant
+  t_boulB(c) { tChain(c, 0, 7, 0.5); tone(c, 70, 0.7, 0.6, "sine", 0.8, 35); hiss(c, 0.7, 0.4, 500, 0.6, "lowpass", 80);
+    [[98, 1.4, 0.45], [92, 1.9, 0.45], [87, 2.4, 0.45], [73, 2.9, 1.2]].forEach(([f, at, d]) => tBrass(c, f, at, d, 0.4)); tChain(c, 3.2, 3, 0.4); },
+  // Rocky G : la montée de l'entraînement : timbales, cuivres qui grimpent marche après marche, et l'accord final du vainqueur (mélodie originale)
+  t_rockG(c) { const v = tVerb(c, 2.5, 0.35); tWet(c, v, () => { [0, 0.3, 0.6, 0.9, 1.2, 1.35, 1.5].forEach((at, i) => tTimp(c, i < 4 ? 73 : 98, at, 0.6));
+    [[294, 0, 0.25], [330, 0.3, 0.25], [349, 0.6, 0.25], [392, 0.9, 0.55], [440, 1.5, 0.25], [494, 1.8, 0.25], [523, 2.1, 0.25], [587, 2.4, 1.6]].forEach(([f, at, d]) => { tBrass(c, f, at, d, 0.18); tBrass(c, f * 0.75, at, d, 0.1); });
+    tTimp(c, 98, 2.4, 1); [196, 294, 392].forEach(f => tBrass(c, f, 2.4, 1.6, 0.1)); tone(c, 49, 2.4, 1.6, "sine", 0.5); hiss(c, 2.4, 1.5, 7000, 0.1, "highpass"); }); },
+  // Mentaliste D : boîte à musique étrange, un « ting » quand l'œil s'ouvre, et un grave qui gronde
+  t_mentD(c) { const v = tVerb(c, 3, 0.55); tWet(c, v, () => { [[1175, 0], [988, 0.22], [1047, 0.44], [831, 0.66], [880, 0.88], [698, 1.1], [740, 1.32], [622, 1.54]].forEach(([f, at]) => { tone(c, f, at, 0.7, "sine", 0.12); tone(c, f * 3, at, 0.2, "sine", 0.03); });
+      tBell(c, 2093, 2.1, 2.5, 0.2); }); tone(c, 46, 1.8, 3, "sawtooth", 0.08); hiss(c, 1.8, 3, 120, 0.4, "lowpass"); tone(c, 92, 2.1, 2.5, "sine", 0.25); },
+});
+Object.assign(TITLE_SFX, {"Excalibur":"t_excaK","Le Kamikaze":"t_kamiA","Marco Polo":"t_marcoA","Picasso":"t_picaA","Le Démineur":"t_demiA","L'Horloger":"t_horlB","Le Sondeur":"t_sondB","Le Boulet":"t_boulB","Rocky":"t_rockG","Le Mentaliste":"t_mentD"});
+Object.assign(SFX_GAIN, {"t_excaK":0.85,"t_kamiA":0.7,"t_marcoA":2.5,"t_picaA":2.8,"t_demiA":2.8,"t_horlB":1.5,"t_sondB":1,"t_boulB":0.4,"t_rockG":0.38,"t_mentD":1.4});
 function play(key) {
   const c = sfx(); if (!c || !SFX[key]) return;
   try { c.out = c.ctx.createGain(); c.out.gain.value = SFX_GAIN[key] || 1; c.out.connect(c.ctx.destination); SFX[key](c); } catch (e) {}
