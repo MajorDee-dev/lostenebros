@@ -7482,18 +7482,18 @@ const FUN_TITLES = ["L'Ours", "La Merde éternelle", "Le Roi des Poteaux carrés
 const TRO_GAMES = () => GAMES.filter(g => !g.hidden && g.mode !== "team").map(g => g.id);
 const TRO_CARTES = () => GAMES.filter(g => !g.hidden && g.mode !== "team" && !g.mini).map(g => g.id); // jeux de cartes et de dés (pas les mini-jeux)
 const TRO = [
-  { id: "rev", emb: "rev", name: "Le Revenant", what: "soirées jouées", st: [["Revenant", 15], ["Vampire", 50], ["Immortel", 150]], v: x => x.so },
-  { id: "phx", emb: "phx", name: "Le Phénix", what: "fois Porteur de Lumière", st: [["Étincelle", 10], ["Flambeau", 40], ["Phénix", 100]], v: x => x.lum },
-  { id: "roi", emb: "roi", name: "Le Roi des Ténèbres", what: "fois Roi des Ténèbres", st: [["Baron des Ténèbres", 10], ["Prince des Ténèbres", 30], ["Roi des Ténèbres", 75]], v: x => x.ten },
-  { id: "gou", emb: "gou", name: "Le Gouffre", what: "gorgées bues", st: [["Gourde", 500], ["Tonneau", 2500], ["Gouffre sans fond", 7500]], v: x => x.ga },
-  { id: "lev", emb: "lev", name: "Le Léviathan", what: "culs secs", st: [["Serpent de mer", 25], ["Kraken", 150], ["Léviathan", 500]], v: x => x.cs },
-  { id: "con", emb: "con", name: "Le Conquérant", what: "victoires aux jeux de cartes et de dés", st: [["Gladiateur", 50], ["Centurion", 200], ["Empereur", 500]], v: x => x.w },
+  { id: "rev", emb: "rev", name: "Le Revenant", what: "soirées jouées", st: [["Revenant", 10], ["Vampire", 25], ["Immortel", 70]], v: x => x.so },
+  { id: "phx", emb: "phx", name: "Le Phénix", what: "fois Porteur de Lumière", st: [["Étincelle", 5], ["Flambeau", 25], ["Phénix", 50]], v: x => x.lum },
+  { id: "roi", emb: "roi", name: "Le Roi des Ténèbres", what: "fois Roi des Ténèbres", st: [["Baron des Ténèbres", 5], ["Prince des Ténèbres", 10], ["Roi des Ténèbres", 25]], v: x => x.ten },
+  { id: "gou", emb: "gou", name: "Le Gouffre", what: "gorgées bues", st: [["Gourde", 250], ["Tonneau", 1000], ["Gouffre sans fond", 2500]], v: x => x.ga },
+  { id: "lev", emb: "lev", name: "Le Léviathan", what: "culs secs", st: [["Serpent de mer", 10], ["Kraken", 100], ["Léviathan", 250]], v: x => x.cs },
+  { id: "con", emb: "con", name: "Le Conquérant", what: "victoires aux jeux de cartes et de dés", st: [["Gladiateur", 25], ["Centurion", 100], ["Empereur", 250]], v: x => x.w },
   { id: "gri", emb: "gri", name: "Le Grimoire", what: "jeux différents gagnés", st: [["Apprenti sorcier", 5], ["Mage", 9], ["Archimage", 0]], v: x => x.jeux },
-  { id: "cat", emb: "cat", name: "Les Catacombes", what: "titres fun différents", st: [["Fossoyeur", 5], ["Profanateur", 10], ["Seigneur des Catacombes", FUN_TITLES.length]], v: x => x.fun },
-  { id: "moi", emb: "moi", name: "Joueur du mois", what: "fois Joueur du mois", st: [["Croissant de Lune", 1], ["Pleine Lune", 10], ["Lune de Sang", 20]], v: x => x.jdm },
-  { id: "rit", emb: "rit", name: "L'Élu du Rituel", what: "Rituels gagnés", st: [["Initié", 15], ["Officiant", 60], ["Grand Prêtre", 250]], v: x => x.rit },
-  { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 25], ["Chevalier", 100], ["Champion de l'arène", 250]], v: x => x.duel },
-  { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 50], ["Saint des Ténèbres", 150]], v: x => x.pacte }
+  { id: "cat", emb: "cat", name: "Les Catacombes", what: "titres fun différents", st: [["Fossoyeur", 3], ["Profanateur", 6], ["Seigneur des Catacombes", FUN_TITLES.length]], v: x => x.fun },
+  { id: "moi", emb: "moi", name: "Joueur du mois", what: "fois Joueur du mois", st: [["Croissant de Lune", 1], ["Pleine Lune", 3], ["Lune de Sang", 6]], v: x => x.jdm },
+  { id: "rit", emb: "rit", name: "L'Élu du Rituel", what: "Rituels gagnés", st: [["Initié", 5], ["Officiant", 25], ["Grand Prêtre", 100]], v: x => x.rit },
+  { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
+  { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
 const TRO_EN_ATTENTE = []; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
