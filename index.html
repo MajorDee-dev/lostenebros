@@ -3474,7 +3474,7 @@ function pfRetourAdd(sid, src, quand) {
 function pfRetourCheck() {
   const r = pfRetGet(); r.p = r.p.filter(x => state.soirees[x]);
   if (!r.p.length) { pfRetSave(r); return; }
-  if (ui.sheet || ui.partieId || ui.endSoiree || document.querySelector(".intro, .tro-rv") || !pxOwner()) return;
+  if (ui.sheet || ui.partieId || ui.endSoiree || revealing || document.querySelector(".intro, .tro-rv, .reveal, .ret-seal, .cp-rv") || !pxOwner()) return;
   const sid = r.p.sort((a, b) => String(state.soirees[b].date).localeCompare(String(state.soirees[a].date)))[0];
   r.p = []; pfRetSave(r); // la plus récente seulement : les autres sont dans l'historique
   pfRetourStart(sid);
@@ -3486,6 +3486,9 @@ function pfRetourStart(sid) {
   const me = o.pid, mine = (s.titles || []).filter(t => (t.who || []).includes(me)).map(t => Object.assign({}, t, { who: [me] }));
   const ordre = t => t.k === "fun" ? 0 : t.k === "lum" ? 2 : t.k === "ten" ? 3 : 1;
   let tro = []; try { tro = troUnlocked(sid).filter(u => u.who === me); } catch (e) {}
+  announce({ seal: done => pfRetourSeal(s, sid, mine, tro, ordre, done) });
+}
+function pfRetourSeal(s, sid, mine, tro, ordre, done) {
   const el = document.createElement("div"); el.className = "reveal lum ret-seal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Ta soirée t'attend");
   el.innerHTML = `<div class="rays"></div><div class="stage"><div class="emoji ret-wax" aria-hidden="true">LT</div></div>
     <div class="kicker">Ta soirée du ${esc(fmtDate(s.date))}</div><div class="ttl">Les Ténèbres ont rendu leur verdict</div>
@@ -3497,9 +3500,10 @@ function pfRetourStart(sid) {
   el.addEventListener("click", () => {
     if (open || Date.now() - shownAt < 600) return; open = true;
     el.classList.add("out"); setTimeout(() => el.remove(), 250);
-    mine.sort((a, b) => ordre(a) - ordre(b)).forEach(announce);
-    tro.forEach(u => announce({ tro: u }));
-    announce({ fin: () => { ui.sheet = { step: "px-retour", sid }; render(); } });
+    // ses annonces passent juste après le sceau, avant tout ce qui serait arrivé entre-temps dans la file
+    const suite = mine.sort((a, b) => ordre(a) - ordre(b)).concat(tro.map(u => ({ tro: u })), [{ fin: () => { ui.sheet = { step: "px-retour", sid }; render(); } }]);
+    revealQueue.unshift(...suite);
+    setTimeout(done, 260);
   });
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pfRetourCheck, 1500); });
@@ -7962,6 +7966,7 @@ function nextReveal() {
   const t = revealQueue.shift(); if (!t) { revealing = false; return; }
   if (t.tro) { revealing = true; troReveal(t.tro, nextReveal); return; }
   if (t.coupe) { revealing = true; coupeReveal(t.coupe, nextReveal); return; }
+  if (t.seal) { revealing = true; try { t.seal(nextReveal); } catch (e) { nextReveal(); } return; } // le sceau du retour de soirée : il tient la file jusqu'au toucher
   if (t.fin) { revealing = true; try { t.fin(); } catch (e) {} nextReveal(); return; } // la suite, une fois les annonces passées
   revealing = true;
   const el = document.createElement("div"); el.className = "reveal " + (t.k || "fun"); el.setAttribute("role", "alert");
