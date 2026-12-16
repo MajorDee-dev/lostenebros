@@ -6886,6 +6886,9 @@ const MET = {
   bronze: ["#2e1406", "#7a4019", "#c98348", "#ffd3a0", "#9c5a28", "#3e1d0a", "#241004"],
   argent: ["#20242b", "#5f6877", "#bfc7d2", "#ffffff", "#8f99a8", "#323843", "#181b21"],
   or: ["#3e2603", "#9a6c0a", "#eec055", "#fff6c8", "#cf9a22", "#553505", "#2e1c02"],
+  ivoire: ["#3a3022", "#9c8c6c", "#e6dcc6", "#ffffff", "#cbbd9e", "#5e5240", "#2a2418"],
+  onyx: ["#000", "#120e1c", "#2e2840", "#a89ccc", "#201a30", "#08060e", "#000"],
+  nuit: ["#02040c", "#0b1630", "#24427a", "#a8ccff", "#16305c", "#050a18", "#000"],
   obs: ["#050101", "#2a0606", "#7a1414", "#ff8a6a", "#5a0c0c", "#120202", "#000"]
 };
 let U = 0;
@@ -7141,25 +7144,44 @@ const OBJ = {
   },
 
   // Le Fléau : un fléau d'armes, moitié or (Lumière) moitié obsidienne (Ténèbres)
-  fleau(id, st, acc) {
-    let ch = ""; for (let i = 0; i < 6; i++) { const t = i / 5, x = 100 - 22 * t - 4 * Math.sin(t * 3), y = 98 - 36 * t; ch += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="3.2" ry="5" transform="rotate(${30 + (i % 2) * 60} ${f(x)} ${f(y)})" fill="none" stroke="url(#${id}c)" stroke-width="2.2"/>`; }
-    return `<circle cx="74" cy="46" r="52" fill="${acc}" opacity=".16"/><circle cx="74" cy="46" r="36" fill="#ffd36a" opacity=".12"/>
-      <g filter="url(#${id}d)"><path d="${star(74, 46, 30, 17, 12)}" fill="url(#${id}v)" ${SK}/><circle cx="74" cy="46" r="18" fill="url(#${id}r)" ${SK}/>
-      <path d="M74 28a18 18 0 0 1 0 36z" fill="#140303"/><path d="M74 28a18 18 0 0 1 0 36" fill="none" stroke="${acc}" stroke-width="1.6"/><circle cx="68" cy="40" r="4" fill="#fff6c8" opacity=".7"/></g>
-      <g filter="url(#${id}d)">${ch}<rect x="95" y="100" width="10" height="82" rx="2" fill="url(#${id}c)" ${SK}/>${[118, 130, 142, 154].map(y => `<path d="M95 ${y}l10 6" stroke="#3a1f14" stroke-width="3"/>`).join("")}<circle cx="100" cy="98" r="5" fill="url(#${id}r)" ${SK}/>
-      <path d="M80 182h40l6 16H74z" fill="url(#${id}c)" ${SK}/></g>` + gem(id, 100, 190, 3.4, acc);
+  fleau(id, st, acc) { // Janus : deux profils dos à dos, ivoire lauré / onyx couronné d'épines
+    const L = grads("ivoire", "#ffd36a"), D = grads("onyx", "#b48cff"), l = L.id, d = D.id;
+    const half = `M100 34C88 34 76 40 70 50C66 56 64 62 64 68L58 82C56 85 58 86 61 86L62 92C60 94 61 96 63 97C61 99 62 101 64 102C63 106 64 110 70 112C74 113 78 114 80 118L82 132C82 138 88 142 100 142Z`;
+    let laurel = ""; for (let i = 0; i < 7; i++) { const a = (-170 + i * 18) * Math.PI / 180, x = 100 + 34 * Math.cos(a) * 1.05, y = 72 + 38 * Math.sin(a); laurel += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(i * 18 - 80)})"><path d="M0 0C4-3 4-8 0-12C-4-8-4-3 0 0z" fill="url(#${l}x)" stroke="rgba(60,40,0,.6)" stroke-width=".6"/></g>`; }
+    let thorns = ""; for (let i = 0; i < 7; i++) { const a = (-10 - i * 18) * Math.PI / 180 , x = 100 + 34 * Math.cos(a) * 1.05, y = 72 + 38 * Math.sin(a); thorns += `<path d="M${f(x - 3)} ${f(y)}L${f(x + 8 * Math.cos(a))} ${f(y + 8 * Math.sin(a) - 4)}L${f(x + 3)} ${f(y + 2)}z" fill="url(#${d}v)" stroke="#b48cff" stroke-width=".5"/>`; }
+    return `<defs>${L.defs}${D.defs}<clipPath id="${id}L"><rect x="0" y="0" width="100" height="240"/></clipPath></defs>
+      <circle cx="100" cy="88" r="84" fill="url(#${l}a)" clip-path="url(#${id}L)"/><circle cx="100" cy="88" r="84" fill="url(#${d}a)" transform="translate(200 0) scale(-1 1)" clip-path="url(#${id}L)"/>
+      ${[...Array(12)].map((_, i) => { const a = (100 + i * 14) * Math.PI / 180; return `<path d="M${f(100 + 58 * Math.cos(a))} ${f(88 + 58 * Math.sin(a))}L${f(100 + 84 * Math.cos(a))} ${f(88 + 84 * Math.sin(a))}" stroke="#ffe7a0" stroke-opacity=".5" stroke-width="${i % 2 ? 1 : 2.4}"/>`; }).join("")}
+      ${[[150, 40, 2.4], [168, 70, 1.6], [160, 110, 2], [140, 22, 1.4], [176, 96, 1.2]].map(([x, y, r]) => `<path d="${star(x, y, r * 2.6, r * .6, 4)}" fill="#d9ccff"/>`).join("")}
+      <g filter="url(#${id}d)"><path d="${half}" fill="url(#${l}r)" stroke="rgba(60,40,0,.55)" stroke-width=".9"/>
+      <g transform="translate(200 0) scale(-1 1)"><path d="${half}" fill="url(#${d}r)" stroke="#b48cff" stroke-opacity=".6" stroke-width=".9"/></g>
+      <path d="M100 34V142" stroke="url(#${l}c)" stroke-width="1.6"/>
+      <path d="M68 74q5-3 10 0q-5 3-10 0z" fill="#5a4a2a"/><path d="M66 70q6-4 14-2" stroke="#6b5a36" stroke-width="1.2" fill="none"/>
+      <path d="M132 74q-5-3-10 0q5 3 10 0z" fill="#c8a0ff"/><circle cx="127" cy="74" r="5" fill="#b48cff" opacity=".35"/><path d="M134 69q-6-4-14-1" stroke="#c8a0ff" stroke-width="1.2" fill="none"/>
+      <path d="M64 104q4 1 7-1M136 104q-4 1-7-1" stroke="rgba(0,0,0,.4)" stroke-width="1" fill="none"/>
+      <path d="M74 46c4-6 12-10 22-11" stroke="#fff" stroke-opacity=".8" stroke-width="2" fill="none" stroke-linecap="round"/>${laurel}${thorns}</g>
+      <g filter="url(#${id}d)"><path d="M78 142h44l-4 6H82z" fill="url(#${l}c)" ${SK}/><path d="M84 148h32v8H84z" fill="url(#${l}v)" ${SK}/>
+      <path d="M86 156h28l-2 24H88z" fill="url(#${id}st)" stroke="url(#${l}c)" stroke-width="1"/><path d="M92 158v20M100 158v20M108 158v20" stroke="rgba(255,255,255,.12)"/>
+      <path d="M72 180h56l8 18H64z" fill="url(#${l}c)" ${SK}/></g>` + gem(l, 100, 152, 2.6, "#ffd36a");
   },
 
   // Le Fantôme : un spectre drapé qui s'échappe, les chaînes brisées
-  fantome(id, st, acc) {
-    return `<circle cx="100" cy="96" r="74" fill="${acc}" opacity=".12"/>
-      <g filter="url(#${id}d)" opacity=".86"><path d="M100 34C78 34 68 54 68 76C68 98 62 116 50 134C62 138 70 134 76 128C74 142 70 154 62 164C76 164 88 156 94 146C96 156 100 162 100 170C100 162 104 156 106 146C112 156 124 164 138 164C130 154 126 142 124 128C130 134 138 138 150 134C138 116 132 98 132 76C132 54 122 34 100 34Z" fill="url(#${id}v)" ${SK}/>
-      <path d="M100 46c-14 0-20 14-20 28 0 12 8 20 20 20s20-8 20-20c0-14-6-28-20-28z" fill="#070a10"/>
-      <path d="M88 72l8 3M112 72l-8 3" stroke="${acc}" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M82 56c4-8 10-12 18-12" stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M84 110c4 20 2 40-6 56M116 110c-2 22 2 38 12 52M100 100v60" stroke="rgba(0,0,0,.22)" fill="none"/></g>
-      <path d="M52 140c-10 10-14 22-10 34M152 132c12 10 16 24 12 36" stroke="${acc}" stroke-opacity=".5" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <g filter="url(#${id}d)">${[[64, 186, 30], [74, 190, -30], [84, 187, 30], [118, 190, -30], [128, 186, 30], [138, 190, -30]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.2" transform="rotate(${r} ${x} ${y})" fill="none" stroke="url(#${id}c)" stroke-width="2.2"/>`).join("")}<path d="M90 186l6-4M110 190l-6 3" stroke="url(#${id}c)" stroke-width="2.2"/><rect x="54" y="195" width="92" height="3" fill="url(#${id}c)"/></g>`;
+  fantome(id, st, acc) { // Le Spectre à la lanterne : capuche vide, deux yeux, lanterne à flamme bleue
+    const N = grads("nuit", "#7fe8ff"), n = N.id;
+    return `<defs>${N.defs}<linearGradient id="${id}cl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c4680"/><stop offset=".35" stop-color="#14244a"/><stop offset="1" stop-color="#03060f"/></linearGradient><radialGradient id="${id}fo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7fe8ff" stop-opacity=".7"/><stop offset="1" stop-color="#7fe8ff" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="100" cy="90" r="84" fill="#5ab8ff" opacity=".12"/><circle cx="140" cy="118" r="40" fill="url(#${id}fo)"/>
+      <g filter="url(#${id}d)"><path d="M100 26C76 26 62 46 60 72C58 104 50 138 36 168C48 172 56 168 64 162C64 172 62 180 58 188C72 184 84 176 92 170C96 178 98 184 100 190C102 184 104 178 108 170C116 176 128 184 142 188C138 180 136 172 136 162C144 168 152 172 164 168C150 138 142 104 140 72C138 46 124 26 100 26Z" fill="url(#${id}cl)" stroke="#7fe8ff" stroke-opacity=".45" stroke-width=".9"/>
+      <path d="M100 38C84 38 74 52 74 72C74 92 86 104 100 104S126 92 126 72C126 52 116 38 100 38Z" fill="#02040a"/>
+      <path d="M86 74q6-5 12 0q-6 3-12 0zM102 74q6-5 12 0q-6 3-12 0z" fill="#9ff0ff"/><circle cx="92" cy="74" r="8" fill="#7fe8ff" opacity=".18"/><circle cx="108" cy="74" r="8" fill="#7fe8ff" opacity=".18"/>
+      <path d="M70 60c4-14 14-24 30-26" stroke="#a8ccff" stroke-opacity=".6" stroke-width="2" fill="none"/>
+      <path d="M74 108c-4 24-10 48-22 72M126 108c4 24 10 48 22 72M100 106v70" stroke="#7fe8ff" stroke-opacity=".25" fill="none"/>
+      <path d="M80 108h40l-4 6H84z" fill="url(#${id}c)" ${SK}/>${gem(id, 100, 111, 4, "#7fe8ff")}
+</g>
+      <path d="M120 116C130 100 140 92 140 90" stroke="url(#${id}c)" stroke-width="1.2" fill="none" stroke-dasharray="2 1.5"/><g filter="url(#${id}d)"><path d="M140 96v-6M134 102l6-8 6 8" stroke="url(#${id}c)" stroke-width="2" fill="none"/>
+      <path d="M128 104h24l-2 4h-20z" fill="url(#${id}v)" ${SK}/><path d="M130 108h20v28h-20z" fill="rgba(160,230,255,.25)" stroke="url(#${id}c)" stroke-width="2"/>
+      <path d="M140 108v28M130 122h20" stroke="url(#${id}c)" stroke-width="1"/><path d="M140 132c-6-4-6-10 0-18 6 8 6 14 0 18z" fill="#9ff0ff"/><path d="M140 131c-2-2-2-5 0-8 2 3 2 6 0 8z" fill="#fff"/>
+      <path d="M128 136h24l-3 5h-18z" fill="url(#${id}v)" ${SK}/></g>
+      <g filter="url(#${id}d)"><path d="M78 186h44l8 12H70z" fill="url(#${id}c)" ${SK}/></g>`;
   },
 
   // Le Tyran : la couronne de fer aux longues pointes, posée sur un coussin de sang
@@ -7232,11 +7254,11 @@ const OBJ = {
 };
 
 
-const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", lev: "#2bb7b0", con: "#b8242a", gri: "#6d95ff", cat: "#7fd0b0", moi: "#d8242a", rit: "#c86bff", due: "#d23a2a", mar: "#9b0f1a", lux: "#fff0a0", nox: "#ff3a2a", fleau: "#ff3a2a", fantome: "#bfe8ff", tyran: "#c0101a", remontada: "#ff8a2a", chelem: "#d8242a", styx: "#3fd0c0", fidele: "#c8a8ff", intouchable: "#e8f6ff" };
+const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", lev: "#2bb7b0", con: "#b8242a", gri: "#6d95ff", cat: "#7fd0b0", moi: "#d8242a", rit: "#c86bff", due: "#d23a2a", mar: "#9b0f1a", lux: "#fff0a0", nox: "#ff3a2a", fleau: "#b48cff", fantome: "#bfe8ff", tyran: "#c0101a", remontada: "#ff8a2a", chelem: "#d8242a", styx: "#3fd0c0", fidele: "#c8a8ff", intouchable: "#e8f6ff" };
 const METAL = ["bronze", "argent", "or"];
 function trophy(fam, st, opts) {
   opts = opts || {}; const metal = opts.metal || METAL[st - 1], acc = ACC[fam], g = grads(metal, acc), id = g.id;
-  const aura = st >= 3 ? `<circle cx="100" cy="104" r="100" fill="url(#${id}a)"/>${fam === "lux" || fam === "nox" ? "" : rays(id, 104, 24, .3)}` : st === 2 ? `<circle cx="100" cy="104" r="90" fill="url(#${id}a)" opacity=".45"/>` : "";
+  const aura = st >= 3 ? `<circle cx="100" cy="104" r="100" fill="url(#${id}a)"/>${fam === "lux" || fam === "nox" || fam === "fleau" ? "" : rays(id, 104, 24, .3)}` : st === 2 ? `<circle cx="100" cy="104" r="90" fill="url(#${id}a)" opacity=".45"/>` : "";
   const plate = opts.name ? `<text x="100" y="222.6" font-size="6.3" text-anchor="middle" fill="${g.ink}" font-family="Georgia,serif" letter-spacing=".5">${opts.name}</text>` : `<path d="M82 220h36" stroke="${g.ink}" stroke-width=".8" opacity=".5"/>`;
   const plinthOrn = st >= 2 ? `<g opacity=".9">${[46, 154].map(x => `<path d="M${x} 220c4-4 4-4 8 0-4 4-4 4-8 0z" fill="url(#${id}v)"/>`).join("")}</g>` : "";
   const plinthGem = st >= 3 ? gem(id, 40, 220, 3, acc) + gem(id, 160, 220, 3, acc) : "";
@@ -7270,7 +7292,7 @@ const TRO = [
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
   { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 50]], v: x => x.pacte }
 ];
-const TRO_EN_ATTENTE = ["fleau", "fantome", "tyran"]; // secrets pas encore validés par Clément (dessins à voir)
+const TRO_EN_ATTENTE = ["tyran"]; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
   { id: "lux", emb: "lux", metal: "or", name: "Lux Aeterna", what: "Porteur de Lumière 3 soirées d'affilée", v: x => x.luxRun >= 3 },
   { id: "nox", emb: "nox", metal: "obs", name: "Nox Aeterna", what: "Roi des Ténèbres 3 soirées d'affilée", v: x => x.noxRun >= 3 },
