@@ -583,6 +583,12 @@ html, body { max-width: 100%; } .app { min-width: 0; overflow-wrap: anywhere; }
 .gd-why { color: var(--muted); font-style: italic; margin: 0; max-width: 34ch; }
 header.top .brand { white-space: nowrap; overflow-wrap: normal; font-size: clamp(1.2rem, 6.6vw, 1.9rem); }
 @media (max-width: 420px) { header.top .brand { gap: 5px; } header.top .brand .seal { width: 26px; height: 26px; } .topr { gap: 6px; } }
+.tro-worn{display:inline-block;width:1.35em;height:1.6em;vertical-align:-.45em;margin-right:.3em}.tro-worn svg{width:100%;height:100%;display:block}
+.fiche-worn{display:flex;gap:12px;align-items:center}.tro-worn.big{width:72px;height:86px;flex:none;filter:drop-shadow(0 0 10px rgba(236,179,92,.35))}.fiche-worn h3{margin:0}.fiche-worn .porte{color:var(--muted);font-size:.9rem}.fiche-worn .porte b{color:var(--lumiere)}
+.tro-gem{display:inline-flex;align-items:center;gap:5px;font:600 .72rem var(--font-ui);color:var(--g);letter-spacing:.03em}.tro-gem i{width:8px;height:8px;transform:rotate(45deg);background:var(--g);box-shadow:0 0 6px var(--g)}
+.tro-cell{position:relative}.tro-tag{position:absolute;top:5px;right:5px;background:var(--lumiere);color:var(--on-accent);font:700 .62rem var(--font-ui);border-radius:6px;padding:1px 5px}
+.tro-grav{display:grid;justify-items:center;gap:8px;margin-top:10px}.tro-plaque{background:linear-gradient(#3a2c1c,#1e150c);border:1px solid #6a5233;border-radius:6px;padding:5px 14px;color:#e6cf9c;font:italic .9rem Georgia,serif}
+.tro-wear{appearance:none;border:1px solid var(--lumiere);background:var(--lumiere);color:var(--on-accent);font:700 .95rem var(--font-ui);border-radius:10px;padding:8px 16px;cursor:pointer}.tro-wear.on{background:transparent;color:var(--lumiere)}
 </style>
 
 <div class="app" id="app"></div>
@@ -3755,7 +3761,7 @@ function profileHTML(id) {
   const tally = {}; Object.values(state.soirees).forEach(s => (s.titles || []).forEach(t => { if (t.who.includes(id)) { tally[t.t] = tally[t.t] || { e: t.e, n: 0 }; tally[t.t].n++; } }));
   const rec = state.records.tracks;
   return `<div class="sheet-bg" data-act="sheet-close"><div class="sheet" role="dialog" aria-label="Fiche de ${esc(name(id))}">
-    <h3>${esc(name(id))}</h3>
+    ${(() => { const w = troWorn(id); return w ? `<div class="fiche-worn"><span class="tro-worn big">${troSvg(w)}</span><div><h3>${esc(name(id))}</h3><div class="porte">porte <b>${esc(troNm(w))}</b></div>${troGem(w, 1)}</div></div>` : `<h3>${esc(name(id))}</h3>`; })()}
     <div class="stat">
       <div><b>${nbS}</b><span>soirées</span></div><div><b>${pts[id] || 0}</b><span>points</span></div><div><b>${wins}</b><span>victoires</span></div>
       <div><b>${gam[id] || 0}</b><span>châtiments</span></div><div><b>${cs[id] || 0}</b><span>culs secs</span></div><div><b>${nbS ? ((pts[id] || 0) / nbS).toFixed(1) : "—"}</b><span>pts / soirée</span></div>
@@ -3876,7 +3882,7 @@ function boardHTML(map, ids, kind, unit, tap) {
   let lastV = null, lastR = 0;
   return `<ol class="board ${kind}">` + rows.map(([id, v], i) => {
     const r = v === lastV ? lastR : i + 1; lastV = v; lastR = r;
-    return `<li ${tap ? `class="tap" data-act="profile" data-id="${id}" role="button" tabindex="0"` : ""}><span class="rank">${r}</span><span class="who">${esc(name(id))}${tap ? ` <span class="chev">›</span>` : ""}</span><span class="val">${v}<span class="unit">${unit}</span></span></li>`;
+    return `<li ${tap ? `class="tap" data-act="profile" data-id="${id}" role="button" tabindex="0"` : ""}><span class="rank">${r}</span><span class="who">${troIcon(id)}${esc(name(id))}${tap ? ` <span class="chev">›</span>` : ""}</span><span class="val">${v}<span class="unit">${unit}</span></span></li>`;
   }).join("") + `</ol>`;
 }
 function seg(key, val) {
@@ -4048,7 +4054,7 @@ function partieFooter(p) {
     const places = partiePlaces(p);
     const pts = pointsFromPlaces(places);
     const rows = p.players.filter(id => pts[id]).sort((a, b) => places[a] - places[b]);
-    return `<section class="confirm"><b>Valider le podium ?</b>${tropRapide(p) ? `<p class="fast">⚡ Partie trop rapide : elle ne donnera pas de points (${dureeTxt(minDuree(p.game))} minimum). Les châtiments comptent quand même.</p>` : ""}${rows.length ? `<ol class="board lum">${rows.map(id => `<li><span class="rank">${places[id]}</span><span class="who">${esc(name(id))}</span><span class="val">+${pts[id]}<span class="unit"> pts</span></span></li>`).join("")}</ol>` : `<p class="muted">Personne ne marque de points.</p>`}
+    return `<section class="confirm"><b>Valider le podium ?</b>${tropRapide(p) ? `<p class="fast">⚡ Partie trop rapide : elle ne donnera pas de points (${dureeTxt(minDuree(p.game))} minimum). Les châtiments comptent quand même.</p>` : ""}${rows.length ? `<ol class="board lum">${rows.map(id => `<li><span class="rank">${places[id]}</span><span class="who">${troIcon(id)}${esc(name(id))}</span><span class="val">+${pts[id]}<span class="unit"> pts</span></span></li>`).join("")}</ol>` : `<p class="muted">Personne ne marque de points.</p>`}
       <div class="row"><button class="btn primary" data-act="end-yes">Valider</button><button class="btn ghost" data-act="confirm-no">Continuer la partie</button></div></section>`;
   }
   if (ui.confirm === "cancel") {
@@ -4621,7 +4627,7 @@ function viewDx(p) {
   if (st.i >= n) {
     const fails = {}; (p.gamelles || []).forEach(g => { if (g.type === "dx" && g.t >= st.t0) fails[g.p] = (fails[g.p] || 0) + 1; });
     return `<section class="sept"><h3>C'est un 10 mais… terminé</h3>
-      <ol class="board ten">${p.players.slice().sort((a, b) => (fails[a] || 0) - (fails[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (fails[x] || 0) === (fails[id] || 0)) + 1}</span><span class="who">${esc(name(id))}</span><span class="val">${fails[id] || 0}<span class="unit"> fois descendu</span></span></li>`).join("")}</ol>
+      <ol class="board ten">${p.players.slice().sort((a, b) => (fails[a] || 0) - (fails[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (fails[x] || 0) === (fails[id] || 0)) + 1}</span><span class="who">${troIcon(id)}${esc(name(id))}</span><span class="val">${fails[id] || 0}<span class="unit"> fois descendu</span></span></li>`).join("")}</ol>
       <button class="btn primary block" data-act="mini-end">🏆 Voir le podium</button><button class="btn ghost block" data-act="mini-again">▶️ Rejouer une manche</button>${miniEndUndo(p)}</section>`;
   }
   const who = st.queue[st.i]; const q = DIX[st.qs[st.i]]; const o = ui.dx || { phase: "ready" };
@@ -4657,7 +4663,7 @@ function viewTp(p) {
   if (st.i >= n) {
     const fails = {}; (p.gamelles || []).forEach(g => { if (g.type === "tp" && g.t >= st.t0) fails[g.p] = (fails[g.p] || 0) + 1; });
     return `<section class="sept"><h3>Tu préfères terminé</h3>
-      <ol class="board ten">${p.players.slice().sort((a, b) => (fails[a] || 0) - (fails[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (fails[x] || 0) === (fails[id] || 0)) + 1}</span><span class="who">${esc(name(id))}</span><span class="val">${fails[id] || 0}<span class="unit"> fois minoritaire</span></span></li>`).join("")}</ol>
+      <ol class="board ten">${p.players.slice().sort((a, b) => (fails[a] || 0) - (fails[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (fails[x] || 0) === (fails[id] || 0)) + 1}</span><span class="who">${troIcon(id)}${esc(name(id))}</span><span class="val">${fails[id] || 0}<span class="unit"> fois minoritaire</span></span></li>`).join("")}</ol>
       <button class="btn primary block" data-act="mini-end">🏆 Voir le podium</button><button class="btn ghost block" data-act="mini-again">▶️ Rejouer une manche</button>${miniEndUndo(p)}</section>`;
   }
   const q = TUPREF[st.qs[st.i]]; const o = ui.tp || { phase: "show", sel: [] };
@@ -4707,7 +4713,7 @@ function viewQuiz(p) {
     return `<section class="sept"><h3>Quiz terminé</h3>
       <p class="muted small">Classé comme le podium : le moins de gorgées bues gagne.</p>
       ${(() => { const gor = gamelleCounts(p), pl = partiePlaces(p); // même règle que le podium
-        return `<ol class="board ten">${p.players.slice().sort((a, b) => (pl[a] || 99) - (pl[b] || 99) || name(a).localeCompare(name(b))).map(id => `<li><span class="rank">${pl[id] || "–"}</span><span class="who">${esc(name(id))}<br><small class="muted">${fails[id] || 0} raté${(fails[id] || 0) > 1 ? "s" : ""}</small></span><span class="val">${gor[id] || 0}<span class="unit"> gorg.</span></span></li>`).join("")}</ol>`; })()}
+        return `<ol class="board ten">${p.players.slice().sort((a, b) => (pl[a] || 99) - (pl[b] || 99) || name(a).localeCompare(name(b))).map(id => `<li><span class="rank">${pl[id] || "–"}</span><span class="who">${troIcon(id)}${esc(name(id))}<br><small class="muted">${fails[id] || 0} raté${(fails[id] || 0) > 1 ? "s" : ""}</small></span><span class="val">${gor[id] || 0}<span class="unit"> gorg.</span></span></li>`).join("")}</ol>`; })()}
       <button class="btn primary block" data-act="mini-end">🏆 Voir le podium</button><button class="btn ghost block" data-act="mini-again">▶️ Rejouer une manche</button>${miniEndUndo(p)}</section>`;
   }
   const who = st.queue[st.i]; const [d, q, ...ans] = QUIZ[st.qs[st.i]]; const ord = st.ord[st.i];
@@ -4744,7 +4750,7 @@ function viewQp(p) {
   if (st.i >= n) {
     const sips = {}; (p.gamelles || []).forEach(g => { if (g.type === "qp" && g.t >= st.t0) sips[g.p] = (sips[g.p] || 0) + (g.g || 1); });
     return `<section class="sept"><h3>Qui pourrait terminé</h3>
-      <ol class="board ten">${p.players.slice().sort((a, b) => (sips[a] || 0) - (sips[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (sips[x] || 0) === (sips[id] || 0)) + 1}</span><span class="who">${esc(name(id))}</span><span class="val">${sips[id] || 0}<span class="unit"> gorgées</span></span></li>`).join("")}</ol>
+      <ol class="board ten">${p.players.slice().sort((a, b) => (sips[a] || 0) - (sips[b] || 0)).map((id, i, arr) => `<li><span class="rank">${arr.findIndex(x => (sips[x] || 0) === (sips[id] || 0)) + 1}</span><span class="who">${troIcon(id)}${esc(name(id))}</span><span class="val">${sips[id] || 0}<span class="unit"> gorgées</span></span></li>`).join("")}</ol>
       <button class="btn primary block" data-act="mini-end">🏆 Voir le podium</button><button class="btn ghost block" data-act="mini-again">▶️ Rejouer une manche</button>${miniEndUndo(p)}</section>`;
   }
   const q = "Qui pourrait " + QUIPOURRAIT[st.qs[st.i]] + " ?"; const o = ui.qp || { phase: "show", v: {} };
@@ -4814,7 +4820,7 @@ function endPartie(p) {
 function okBoard(p, t0, cls, ok, unit) {
   const c = {}; p.players.forEach(id => c[id] = 0); (p.turns || []).forEach(x => { if (x.t >= (t0 || 0) && x.p in c && !!x.ok === ok) c[x.p]++; });
   const order = p.players.slice().sort((a, b) => c[b] - c[a]);
-  return `<ol class="board ${cls}">${order.map(id => `<li><span class="rank">${1 + order.filter(o => c[o] > c[id]).length}</span><span class="who">${esc(name(id))}</span><span class="val">${c[id]}<span class="unit"> ${unit}</span></span></li>`).join("")}</ol>`;
+  return `<ol class="board ${cls}">${order.map(id => `<li><span class="rank">${1 + order.filter(o => c[o] > c[id]).length}</span><span class="who">${troIcon(id)}${esc(name(id))}</span><span class="val">${c[id]}<span class="unit"> ${unit}</span></span></li>`).join("")}</ol>`;
 }
 function viewSept(p) {
   const st = p.sept; const n = st.queue.length;
@@ -7503,9 +7509,9 @@ const TRO_SECRETS = [
 ].filter(z => !TRO_EN_ATTENTE.includes(z.id));
 const TRO_METAL = ["bronze", "argent", "or"];
 const troCounts = s => s.closed && (typeof soireeCompte !== "function" || soireeCompte(s));
-function troStats(id, exclude) {
+function troStats(id, exclude, upto) {
   TRO[6].st[2][1] = TRO_GAMES().length; // Archimage : tous les jeux
-  const all = Object.values(state.soirees).filter(s => s.id !== exclude && troCounts(s));
+  const all = Object.values(state.soirees).filter(s => s.id !== exclude && troCounts(s) && (!upto || String(s.date) <= upto));
   const sids = new Set(all.map(s => s.id)), mine = all.filter(s => (s.playerIds || []).includes(id)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const ps = Object.values(state.parties).filter(p => sids.has(p.soireeId));
   const { gam, cs } = totals(ps);
@@ -7544,7 +7550,7 @@ function troStats(id, exclude) {
     ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, duel, pacte,
     luxRun: run("Le Porteur de Lumière"), noxRun: run("Le Roi des Ténèbres"), fanRun: run("L'Échappé"), fleau, tyran, remontada, chelem, styx, intouchable, moisRun };
   // stats rapportées par son QR (son propre téléphone) : on garde la plus grande valeur, sans additionner
-  const e = state.players[id] && state.players[id].ext;
+  const e = !upto && state.players[id] && state.players[id].ext;
   if (e) { const n = t => ((e.ti || []).find(a => a[1] === t) || [0, 0, 0])[2];
     x.so = Math.max(x.so, e.so || 0); x.ga = Math.max(x.ga, e.ga || 0); x.cs = Math.max(x.cs, e.cs || 0); // pas x.w : le QR compte aussi les mini-jeux, le Conquérant ne compte que les jeux de cartes et de dés
     x.lum = Math.max(x.lum, n("Le Porteur de Lumière")); x.ten = Math.max(x.ten, n("Le Roi des Ténèbres"));
@@ -7569,24 +7575,73 @@ function troInfo(u) {
 /* ---------- La vitrine, dans la fiche joueur ---------- */
 const TRO_LOCK = `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M44 214h112l-7-16h-98z" fill="#1a100e"/><rect x="34" y="212" width="132" height="16" rx="2.5" fill="#1a100e"/><path d="M86 194c0-10 8-12 9-20h10c1 8 9 10 9 20z" fill="#1a100e"/><circle cx="100" cy="108" r="55" fill="#1a100e" stroke="#3a2420" stroke-width="2"/><text x="100" y="126" text-anchor="middle" font-family="Pirata One, Georgia, serif" font-size="52" fill="#3a2420">?</text></svg>`;
 function troVitrineHTML(id) {
-  const x = troStats(id); let got = 0;
+  const x = troStats(id), worn = troWorn(id); let got = 0;
   const cells = TRO.map(f => { const v = f.v(x), k = troStage(f, v); got += k; const next = f.st[k];
     return `<button class="tro-cell${k ? "" : " lock"}" ${k ? `data-act="tro-show" data-f="${f.id}" data-k="${k}" data-id="${id}"` : "disabled"} aria-label="${esc(k ? f.st[k - 1][0] : f.name)}">
-      ${k ? TroArt.trophy(f.emb, TRO_METAL[k - 1], k) : TRO_LOCK}<b>${esc(k ? f.st[k - 1][0] : f.name)}</b>
+      ${k ? TroArt.trophy(f.emb, TRO_METAL[k - 1], k) : TRO_LOCK}<b>${esc(k ? f.st[k - 1][0] : f.name)}</b>${k ? troGem({ f: f.id, k }) : ""}${k && worn && !worn.secret && worn.f === f.id && worn.k === k ? `<span class="tro-tag">Porté</span>` : ""}
       ${next ? `<span class="tro-bar"><i style="width:${Math.min(100, Math.round(v / next[1] * 100))}%"></i></span><small>${Math.min(v, next[1])} / ${next[1]} ${esc(f.what)}</small>` : `<small class="tro-max">Stade ultime</small>`}</button>`; });
-  TRO_SECRETS.forEach(z => { if (z.v(x)) { got++; cells.push(`<button class="tro-cell" data-act="tro-show" data-f="${z.id}" data-k="3" data-s="1" data-id="${id}" aria-label="${esc(z.name)}">${TroArt.trophy(z.emb, z.metal, 3)}<b>${esc(z.name)}</b><small class="tro-max">Secret</small></button>`); } });
+  TRO_SECRETS.forEach(z => { if (z.v(x)) { got++; cells.push(`<button class="tro-cell" data-act="tro-show" data-f="${z.id}" data-k="3" data-s="1" data-id="${id}" aria-label="${esc(z.name)}">${TroArt.trophy(z.emb, z.metal, 3)}<b>${esc(z.name)}</b>${troGem({ f: z.id, k: 3, secret: 1 })}${worn && worn.secret && worn.f === z.id ? `<span class="tro-tag">Porté</span>` : ""}</button>`); } });
   if (TRO_SECRETS.some(z => !z.v(x))) cells.push(`<div class="tro-cell lock">${TRO_LOCK}<b>Secret</b><small>???</small></div>`);
   return `<h4 class="sub">Vitrine des trophées <span class="muted small">${got} / ${TRO.length * 3 + TRO_SECRETS.length}</span></h4><div class="tro-grid">${cells.join("")}</div>`;
 }
+
+/* ---------- Trophée porté, date gravée et rareté (16/12/2026) ----------
+   Le trophée porté s'affiche à côté du nom partout. Par défaut : le dernier gagné ; le joueur peut en choisir un autre (players[id].porte = "fam:stade").
+   La date gravée = la première soirée où le trophée est atteint (recalculée depuis l'historique). Rareté = part des joueurs de ce téléphone qui l'ont ; secrets toujours Légendaires. */
+const TRO_RAR = { c: ["Commun", "#a08878"], r: ["Rare", "#5aa0ff"], e: ["Épique", "#b48cff"], l: ["Légendaire", "#ecb35c"] };
+let troCache = { sig: "", got: {}, pop: null, icon: {} };
+function troSig() { const ps = Object.values(state.parties); return Object.keys(state.soirees).length + ":" + ps.length + ":" + ps.filter(p => p.status === "done").length + ":" + Object.values(state.soirees).reduce((n, s) => n + (s.titles || []).length + (s.closedAt ? 1 : 0), 0) + ":" + Object.keys(state.players).length; }
+function troFresh() { const g = troSig(); if (g !== troCache.sig) troCache = { sig: g, got: {}, pop: null, icon: {} }; }
+// tous les trophées d'un joueur, avec la date de la soirée où il les a atteints
+function troGot(id) {
+  troFresh(); if (troCache.got[id]) return troCache.got[id];
+  const mine = Object.values(state.soirees).filter(s => troCounts(s) && (s.playerIds || []).includes(id)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const out = [], seen = {};
+  const take = (x, date) => { TRO.forEach(f => { const k = troStage(f, f.v(x)); for (let j = 1; j <= k; j++) if (!seen[f.id + ":" + j]) { seen[f.id + ":" + j] = 1; out.push({ f: f.id, k: j, date }); } });
+    TRO_SECRETS.forEach(z => { if (z.v(x) && !seen[z.id]) { seen[z.id] = 1; out.push({ f: z.id, k: 3, secret: 1, date }); } }); };
+  let prev = "";
+  mine.forEach(s => { const d = String(s.date); if (d === prev) return; prev = d; take(troStats(id, null, d), d); });
+  take(troStats(id), null); // ce qui vient du QR du joueur : pas de date connue
+  return (troCache.got[id] = out);
+}
+const troKey = u => u.secret ? u.f : u.f + ":" + u.k;
+function troWorn(id) {
+  const got = troGot(id); if (!got.length) return null;
+  const p = state.players[id] || {}, pick = p.porte && got.find(u => troKey(u) === p.porte);
+  if (pick) return pick;
+  // le dernier gagné ; à égalité de date : le secret, puis le stade le plus haut
+  return got.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.secret || 0) - (a.secret || 0) || b.k - a.k)[0];
+}
+function troRare(u) {
+  if (u.secret) return { lv: "l", pct: null };
+  troFresh();
+  if (!troCache.popIds) { troCache.popIds = Object.keys(state.players).filter(id => !state.players[id].hidden && Object.values(state.soirees).some(s => troCounts(s) && (s.playerIds || []).includes(id))); }
+  const ids = troCache.popIds; if (!ids.length) return { lv: "l", pct: 0 };
+  const n = ids.filter(id => troGot(id).some(x => x.f === u.f && x.k >= u.k && !x.secret)).length, pct = Math.round(n / ids.length * 100);
+  return { lv: pct > 50 ? "c" : pct >= 20 ? "r" : pct >= 5 ? "e" : "l", pct };
+}
+function troGem(u, withPct) { const r = troRare(u), [l, c] = TRO_RAR[r.lv]; return `<span class="tro-gem" style="--g:${c}"><i></i>${l}${withPct && r.pct != null ? ` · ${r.pct} %` : ""}</span>`; }
+function troSvg(u) { return u.secret ? TroArt.trophy((TRO_SECRETS.find(z => z.id === u.f) || {}).emb, (TRO_SECRETS.find(z => z.id === u.f) || {}).metal, 3) : TroArt.trophy((TRO.find(f => f.id === u.f) || {}).emb, TRO_METAL[u.k - 1], u.k); }
+function troNm(u) { return u.secret ? (TRO_SECRETS.find(z => z.id === u.f) || {}).name : (TRO.find(f => f.id === u.f) || { st: [] }).st[u.k - 1][0]; }
+// le petit trophée devant le nom
+function troIcon(id) {
+  try { troFresh(); if (id in troCache.icon) return troCache.icon[id];
+    const u = troWorn(id); return (troCache.icon[id] = u ? `<span class="tro-worn" aria-hidden="true">${troSvg(u)}</span>` : "");
+  } catch (e) { return ""; }
+}
+function troDateFr(d) { if (!d) return ""; const x = new Date(d); return isNaN(x) ? "" : x.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
+function troWear(id, key) { const p = state.players[id]; if (!p) return; put("players", id, Object.assign({}, p, { porte: key })); troCache.icon = {}; }
 
 /* ---------- La révélation, en fin de soirée ou en touchant un trophée ---------- */
 function troReveal(u, done) {
   const I = troInfo(u), m = TroArt.METALS[I.metal];
   TroMusic.themePlay(u.f, I.tier);
+  let grav = ""; try { const g = troGot(u.who).find(x => troKey(x) === troKey(u)); if (g) { const w = troWorn(u.who), on = w && troKey(w) === troKey(u);
+    grav = `<div class="tro-grav">${g.date ? `<div class="tro-plaque">Gravé le ${esc(troDateFr(g.date))}</div>` : ""}${troGem(u, 1)}${u.wear ? `<button class="tro-wear${on ? " on" : ""}" type="button">${on ? "Trophée porté" : "Porter ce trophée"}</button>` : ""}</div>`; } } catch (e) {}
   const el = document.createElement("div"); el.className = "tro-rv"; el.style.setProperty("--rc", m.rc); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", I.name);
   const mask = "url('data:image/svg+xml;charset=utf-8," + encodeURIComponent(I.svg).replace(/'/g, "%27") + "')";
   el.innerHTML = `<div class="tro-rays"></div><canvas></canvas><div class="tro-box"><div class="tro-pic" style="--mask:${mask}">${I.svg}<div class="tro-sheen"></div></div>
-    <div class="tro-tier">${esc(I.label)}</div><div class="tro-nm"></div><div class="tro-who">${esc(name(u.who))} · ${esc(I.why)}</div></div><div class="tro-tap">Touche pour continuer</div>`;
+    <div class="tro-tier">${esc(I.label)}</div><div class="tro-nm"></div><div class="tro-who">${esc(name(u.who))} · ${esc(I.why)}</div>${grav}</div><div class="tro-tap">Touche pour continuer</div>`;
   document.body.appendChild(el);
   const nm = el.querySelector(".tro-nm"); let i = 0; const typer = setTimeout(function tick() { nm.textContent = I.name.slice(0, ++i); if (i < I.name.length) setTimeout(tick, 70); }, 2600);
   const cv = el.querySelector("canvas"), cx = cv.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1); let raf; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; const W = cv.width, H = cv.height;
@@ -7596,14 +7651,15 @@ function troReveal(u, done) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) draw();
   if (navigator.vibrate) try { navigator.vibrate([80, 60, 160]); } catch (e) {}
   const t0 = Date.now(); let closed = false;
-  el.addEventListener("click", () => { if (closed || Date.now() - t0 < 1800) return; closed = true; cancelAnimationFrame(raf); clearTimeout(typer); TroMusic.stopMusic(1); el.classList.add("out"); setTimeout(() => { el.remove(); if (done) done(); }, 250); });
+  el.addEventListener("click", ev => { const wb = ev.target.closest && ev.target.closest(".tro-wear"); if (wb) { troWear(u.who, troKey(u)); wb.textContent = "Trophée porté"; wb.classList.add("on"); return; }
+    if (closed || Date.now() - t0 < 1800) return; closed = true; cancelAnimationFrame(raf); clearTimeout(typer); TroMusic.stopMusic(1); el.classList.add("out"); setTimeout(() => { el.remove(); if (done) done(); }, 250); });
 }
 function troEndHTML(s) {
   const t = s.tro || []; if (!t.length) return "";
   return `<div class="tro-end"><h3>Trophées débloqués ce soir</h3><div class="row">${t.map(u => { const I = troInfo(u); return `<span class="chip on">${esc(name(u.who))} : ${esc(I.name)}</span>`; }).join("")}</div><button class="btn block" data-act="tro-end" data-id="${s.id}">Revoir la Salle des Trophées</button></div>`;
 }
 function troAction(act, el) {
-  if (act === "tro-show") troReveal({ f: el.dataset.f, k: +el.dataset.k, who: el.dataset.id, secret: !!el.dataset.s });
+  if (act === "tro-show") troReveal({ f: el.dataset.f, k: +el.dataset.k, who: el.dataset.id, secret: !!el.dataset.s, wear: 1 });
   if (act === "tro-end") { const s = state.soirees[el.dataset.id]; (s && s.tro || []).forEach(u => announce({ tro: u })); }
 }
 
@@ -8623,7 +8679,7 @@ function nextReveal() {
     : `<div class="stage">${sparks}<div class="emoji">${esc(t.e || "🏆")}</div></div>`;
   el.innerHTML = `<div class="rays"></div>${stage}
     <div class="kicker">${t.live ? "Titre débloqué" : "Et le titre revient à…"}</div>
-    <div class="ttl">${esc(t.t)}</div><div class="who">${esc(t.who.map(name).join(", "))}</div><div class="why">${esc(t.why)}</div>
+    <div class="ttl">${esc(t.t)}</div><div class="who">${t.who.map(id => troIcon(id) + esc(name(id))).join(", ")}</div><div class="why">${esc(t.why)}</div>
     <div class="tap">Touche pour continuer</div>`;
   let done = false;
   const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); nextReveal(); }, 250); };
