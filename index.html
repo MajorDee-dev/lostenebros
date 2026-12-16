@@ -5508,6 +5508,10 @@ function ritFinish(p, deltas, msg, res) {
   (r.hist = r.hist || []).push(r.teams.map((_, i) => r.scores[i] || 0)); // scores après chaque carte (trophée La Remontada)
   const mine = (deltas[r.turn] || 0) * m;
   if (r.cur.i >= 0) r.deck[r.cur.i].res = res != null ? res : (mine > 0 ? "+" + fp(mine) : mine < 0 ? fp(mine) : "0");
+  // Le Stratège : le joueur désigné (mimeur, dessinateur, Qui suis-je, Mot de passe, Chifoumi, Chrono) dont l'équipe marque grâce à lui
+  if (r.cur.i >= 0 && r.cur.who != null) { const c = r.cur, ws = Array.isArray(c.who) ? c.who : [c.who];
+    const side = k => c.sides ? c.sides[k] : c.t === "pfc" ? (k ? c.opp : r.turn) : c.t === "mdp" ? c.team : r.turn;
+    const des = ws.filter((id, k) => (deltas[side(k)] || 0) > 0); if (des.length) r.deck[r.cur.i].des = des; }
   const gains = deltas.map((v, i) => v ? `${tTag(r, i)} ${v * m > 0 ? "+" : ""}${fp(v * m)} point${Math.abs(v * m) > 1 ? "s" : ""}` : "").filter(Boolean);
   r.cur.step = "res"; r.cur.msg = msg + (gains.length ? `<br><span class="gain">${gains.join(" · ")}</span>` : "");
   ritStop(); ui.rt = null; ui.ri = {}; ui.du = null;
@@ -7237,6 +7241,18 @@ const OBJ = {
     if (st >= 3) o += gem(id, 100, 100, 4, acc);
     return o;
   },
+  // Le Stratège : une pièce d'échecs, le pion, la tour, puis le roi
+  str(id, st, acc) {
+    let o = `<g filter="url(#${id}d)"><path d="M66 198c0-10 6-16 12-18h44c6 2 12 8 12 18z" fill="url(#${id}c)" ${SK}/><rect x="74" y="170" width="52" height="10" rx="2" fill="url(#${id}c)" ${SK}/>`;
+    if (st === 1) o += `<path d="M84 170c4-20 8-34 8-48h16c0 14 4 28 8 48z" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="122" rx="16" ry="4" fill="url(#${id}c)" ${SK}/><circle cx="100" cy="102" r="17" fill="url(#${id}r)" ${SK}/>`;
+    else if (st === 2) o += `<path d="M80 170c4-30 6-60 6-84h28c0 24 2 54 6 84z" fill="url(#${id}c)" ${SK}/><rect x="76" y="78" width="48" height="10" rx="2" fill="url(#${id}c)" ${SK}/><path d="M76 78V58h10v8h8v-8h12v8h8v-8h10v20z" fill="url(#${id}c)" ${SK}/><path d="M92 110h16v18H92z" fill="${acc}" opacity=".8"/>`;
+    else o += `<path d="M80 170c4-32 6-66 6-92h28c0 26 2 60 6 92z" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="78" rx="22" ry="5" fill="url(#${id}c)" ${SK}/><path d="M80 76c0-12 8-22 20-22s20 10 20 22z" fill="url(#${id}c)" ${SK}/><ellipse cx="100" cy="56" rx="14" ry="4" fill="url(#${id}c)"/>
+      <path d="M96 52V36h-6v-6h6v-8h8v8h6v6h-6v16z" fill="url(#${id}v)" ${SK}/>`;
+    o += `</g>`;
+    if (st >= 2) o += `<g opacity=".8" fill="url(#${id}v)"><rect x="36" y="186" width="10" height="10"/><rect x="154" y="186" width="10" height="10"/></g>`;
+    if (st >= 3) o += gem(id, 100, 120, 4.5, acc) + gem(id, 100, 30, 0, acc);
+    return o;
+  },
 
   // ---- refontes du 16/12 au soir ----
   // Phénix héraldique : l'œuf dans les braises (Étincelle), l'oiseau qui s'éveille (Flambeau), l'envol ailes dressées (Phénix)
@@ -7456,7 +7472,7 @@ const OBJ = {
 };
 
 
-const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", lev: "#2bb7b0", con: "#b8242a", gri: "#6d95ff", cat: "#7fd0b0", moi: "#d8242a", rit: "#c86bff", due: "#d23a2a", mar: "#9b0f1a", lux: "#fff0a0", nox: "#ff3a2a", fleau: "#b48cff", fantome: "#bfe8ff", tyran: "#c0101a", remontada: "#ff8a2a", chelem: "#d8242a", styx: "#3fd0c0", fidele: "#c8a8ff", intouchable: "#e8f6ff" };
+const ACC = { rev: "#6fe3c6", phx: "#ff7a2a", roi: "#b3121a", gou: "#c43a5a", lev: "#2bb7b0", con: "#b8242a", gri: "#6d95ff", cat: "#7fd0b0", moi: "#d8242a", rit: "#c86bff", due: "#d23a2a", mar: "#9b0f1a", str: "#6fd0ff", lux: "#fff0a0", nox: "#ff3a2a", fleau: "#b48cff", fantome: "#bfe8ff", tyran: "#c0101a", remontada: "#ff8a2a", chelem: "#d8242a", styx: "#3fd0c0", fidele: "#c8a8ff", intouchable: "#e8f6ff" };
 const METAL = ["bronze", "argent", "or"];
 function trophy(fam, st, opts) {
   opts = opts || {}; const metal = opts.metal || METAL[st - 1], acc = ACC[fam], g = grads(metal, acc), id = g.id;
@@ -7493,7 +7509,8 @@ const TRO = [
   { id: "moi", emb: "moi", name: "Joueur du mois", what: "fois Joueur du mois", st: [["Croissant de Lune", 1], ["Pleine Lune", 3], ["Lune de Sang", 6]], v: x => x.jdm },
   { id: "rit", emb: "rit", name: "L'Élu du Rituel", what: "Rituels gagnés", st: [["Initié", 5], ["Officiant", 60], ["Grand Prêtre", 200]], v: x => x.rit },
   { id: "due", emb: "due", name: "Le Duelliste", what: "duels gagnés au Rituel", st: [["Écuyer", 10], ["Chevalier", 40], ["Champion de l'arène", 100]], v: x => x.duel },
-  { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 100]], v: x => x.pacte }
+  { id: "mar", emb: "mar", name: "Le Martyr", what: "Pactes scellés au Rituel", st: [["Dévot", 10], ["Martyr", 30], ["Saint des Ténèbres", 100]], v: x => x.pacte },
+  { id: "str", emb: "str", name: "Le Stratège", what: "défis où ton équipe marque grâce à toi (désigné au Rituel)", st: [["Tacticien", 30], ["Stratège", 100], ["Grand Maître", 250]], v: x => x.strat }
 ];
 const TRO_EN_ATTENTE = []; // secrets pas encore validés par Clément (dessins à voir)
 const TRO_SECRETS = [
@@ -7517,10 +7534,10 @@ function troStats(id, exclude, upto) {
   const { gam, cs } = totals(ps);
   const has = (s, t) => (s.titles || []).some(x => x.t === t && (x.who || []).includes(id));
   const run = t => { let best = 0, r = 0; mine.forEach(s => { r = has(s, t) ? r + 1 : 0; best = Math.max(best, r); }); return best; };
-  const wonGames = new Set(), cartes = new Set(TRO_CARTES()); let w = 0, rit = 0, duel = 0, pacte = 0, remontada = false;
+  const wonGames = new Set(), cartes = new Set(TRO_CARTES()); let w = 0, rit = 0, duel = 0, pacte = 0, strat = 0, remontada = false;
   const ritW = {}, carteW = {}; // par soirée : Rituels gagnés, jeux de cartes gagnés
   ps.forEach(p => { (p.gamelles || []).forEach(g => { if (g.pacte && g.p === id) pacte++; });
-    if (p.rit) duel += (p.rit.duelWins || {})[id] || 0;
+    if (p.rit) { duel += (p.rit.duelWins || {})[id] || 0; (p.rit.deck || []).forEach(d => { if ((d.des || []).includes(id)) strat++; }); }
     if (p.status !== "done" || p.rapide) return;
     if (p.rit) { const wt = p.rit.win != null && (p.rit.teams || [])[p.rit.win]; if (wt && Array.isArray(wt.ids) && wt.ids.includes(id)) { rit++; ritW[p.soireeId] = (ritW[p.soireeId] || 0) + 1;
         // La Remontada : à un moment, l'équipe gagnante était dernière à 9 points ou plus du premier
@@ -7547,7 +7564,7 @@ function troStats(id, exclude, upto) {
   const ms = [...new Set(mine.map(s => { const d = new Date(s.date); return d.getFullYear() * 12 + d.getMonth(); }))].sort((a, b) => a - b);
   let moisRun = 0, mr = 0; ms.forEach((m, i) => { mr = i && m === ms[i - 1] + 1 ? mr + 1 : 1; moisRun = Math.max(moisRun, mr); });
   const x = { so: mine.length, lum: mine.filter(s => has(s, "Le Porteur de Lumière")).length, ten: mine.filter(s => has(s, "Le Roi des Ténèbres")).length,
-    ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, duel, pacte,
+    ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, duel, pacte, strat,
     luxRun: run("Le Porteur de Lumière"), noxRun: run("Le Roi des Ténèbres"), fanRun: run("L'Échappé"), fleau, tyran, remontada, chelem, styx, intouchable, moisRun };
   // stats rapportées par son QR (son propre téléphone) : on garde la plus grande valeur, sans additionner
   const e = !upto && state.players[id] && state.players[id].ext;
