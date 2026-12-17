@@ -3319,7 +3319,7 @@ let pfLastSync = 0, pfLastLearn = 0;
 async function pfSync(learn) {
   if (pfBusy || !FB_FS) return; pfBusy = true; pfLastSync = Date.now();
   if (learn && Date.now() - pfLastLearn < 30 * 60e3) learn = 0;
-  try { if (learn) { pfLastLearn = Date.now(); await pfLearn(); } await pfPublish(); await pfFetch(); if (typeof pfRetourCheck === "function") pfRetourCheck(); await pfResume(); if (learn) await pfCerclesFetch(); } catch (e) {} finally { pfBusy = false; }
+  try { if (learn) { pfLastLearn = Date.now(); await pfLearn(); } await pfPublish(); await pfFetch(); if (typeof pfRetourCheck === "function") pfRetourCheck(); await pfResume(); if (learn) { await pfCerclesFetch(); if (typeof ccCeremonie === "function" && !document.querySelector(".intro")) await ccCeremonie(); } } catch (e) {} finally { pfBusy = false; }
 }
 setTimeout(() => pfSync(1), 4000);
 setInterval(() => pfSync(1), 10 * 60e3);
@@ -3707,6 +3707,18 @@ async function pfSoireesDe(gids) {
   return out;
 }
 function pfStatsDe(list, gids) {
+  const S = pfEtat(list);
+  // les fonctions de stats lisent « state » : on leur prête ces soirées le temps du calcul
+  const keep = {}; Object.keys(state).forEach(k => { keep[k] = state[k]; });
+  const res = {};
+  try {
+    Object.assign(state, S);
+    gids.forEach(g => { const id = "g:" + g; const a = pxSummary(id); delete a.ti; res[g] = { a, s: typeof saisonSummary === "function" ? saisonSummary(id) : null }; });
+  } finally { Object.assign(state, keep); }
+  return res;
+}
+// les soirées en ligne, remises dans la forme de « state » (joueurs avec profil = "g:<gid>")
+function pfEtat(list) {
   const S = { players: {}, soirees: {}, parties: {}, records: state.records };
   list.forEach(d => {
     if (!d.i || S.soirees[d.i]) return;
@@ -3721,14 +3733,7 @@ function pfStatsDe(list, gids) {
       S.parties[p.id] = p;
     });
   });
-  // les fonctions de stats lisent « state » : on leur prête ces soirées le temps du calcul
-  const keep = {}; Object.keys(state).forEach(k => { keep[k] = state[k]; });
-  const res = {};
-  try {
-    Object.assign(state, S);
-    gids.forEach(g => { const id = "g:" + g; const a = pxSummary(id); delete a.ti; res[g] = { a, s: typeof saisonSummary === "function" ? saisonSummary(id) : null }; });
-  } finally { Object.assign(state, keep); }
-  return res;
+  return S;
 }
 
 /* ---------- Chaque téléphone garde ses soirées (2026-10-23) ----------
@@ -6292,6 +6297,8 @@ function pxAction(act, el) {
       const rec = pl ? Object.assign({}, pl, { hidden: false }) : old && state.players[old.pid] ? Object.assign({}, state.players[old.pid], { gid: d.g, hidden: false })
         : { id: uid(), name: d.n, gid: d.g, created: new Date().toISOString() };
       put("players", rec.id, rec); pxSetOwner(rec);
+      // l'ancien profil de ce téléphone disparaît en ligne (sinon un 2e « Thomas » resterait au classement mondial)
+      if (old && old.g && old.g !== d.g) { pfAddDead(old.g); if (FB_FS) pfProfils().doc(old.g).set({ deleted: true }).catch(() => {}); }
       if (old && state.players[old.pid] && old.pid !== rec.id) { const r0 = Object.assign({}, state.players[old.pid]); delete r0.gid;
         if (!Object.values(state.soirees).some(s => (s.playerIds || []).includes(old.pid))) r0.hidden = true; put("players", old.pid, r0); }
       ui.sheet = null; ui.tab = "all"; toast("Profil récupéré, tes soirées arrivent…"); pfSync(); break;
@@ -6341,6 +6348,86 @@ document.addEventListener("submit", e => {
   if (!m) { toast("Ce n'est pas un lien joueur : recopie-le depuis Safari."); return; }
   pxUnpack(m[1]).then(d => pxOpen("j", d)).catch(() => toast("Ce lien est abîmé : recopie-le."));
 });
+
+/* ---------- Classement mondial (2026-12-17) : tous les profils actifs, points Lumière seulement, le même sur tous les téléphones ---------- */
+// lu dans les résumés que chaque profil publie (profils/<gid> : a = depuis le début, s = saison) ; les Ténèbres restent dans les cercles
+let mdData = null, mdBusy = false, mdAt = 0, mdErr = 0;
+async function mdFetch(force) {
+  if (mdBusy || typeof FB_CONF === "undefined" || !FB_CONF || !FB_CONF.projectId) return;
+  if (!force && mdData && Date.now() - mdAt < 10 * 60e3) return;
+  mdBusy = true;
+  try {
+    if (!(await pfWaitDb())) throw 0;
+    const snap = await pfProfils().orderBy("a.pt", "desc").limit(300).get();
+    mdData = snap.docs.map(d => [d.id, d.data() || {}]).filter(([g, v]) => !v.deleted && v.n && v.a && !pfIsDead(g))
+      .map(([g, v]) => ({ g, n: String(v.n).slice(0, 24), a: v.a || {}, s: v.s || {} }));
+    mdAt = Date.now(); mdErr = 0;
+  } catch (e) { mdErr = 1; } finally { mdBusy = false; }
+  if (ui.tab === "all" && (ui.allWhere || "monde") === "monde") render();
+}
+const MD_STATS = [["pt", "Points"], ["w", "Victoires"], ["so", "Soirées"]];
+function viewMonde() {
+  mdFetch();
+  const sa = saisonOf(saisonNow()), sc = ui.mdSc || "saison", k = ui.mdK || "pt", me = pfMoi();
+  const num = (x, f) => { const v = Number((x || {})[f]); return isFinite(v) ? v : 0; }; // données en ligne : que des nombres
+  const part = r => sc === "saison" ? (r.s && r.s.k === sa.k ? r.s : {}) : (r.a || {});
+  let rows = (mdData || []).filter(r => !me || r.g !== me.gid);
+  if (me) rows.push({ g: me.gid, n: me.name, a: pxSummary(me.id), s: saisonSummary(me.id) }); // ma ligne : toujours à jour
+  rows = rows.filter(r => num(part(r), "so") > 0).sort((a, b) => num(part(b), k) - num(part(a), k) || String(a.n).localeCompare(String(b.n)));
+  let rk = 0, prev = null; const li = [];
+  rows.forEach((r, i) => { const v = num(part(r), k); if (v !== prev) { rk = i + 1; prev = v; } if (i < 100 || (me && r.g === me.gid)) li.push(`<li class="${me && r.g === me.gid ? "me" : ""}"><i>${rk}</i><span>${esc(r.n)}</span><b class="num">${v}</b></li>`); });
+  const body = !mdData ? `<div class="empty">${mdErr ? "Pas de réseau : le classement mondial n'a pas pu se charger." : "Le classement mondial arrive…"}</div>`
+    : rows.length ? `<ol class="pf-board">${li.join("")}</ol>` : `<div class="empty">Personne n'a encore joué cette saison.</div>`;
+  return `<section><div class="seg scope"><button class="l ${sc === "saison" ? "on" : ""}" data-act="sa-md-sc" data-v="saison">${esc(sa.nom)}</button><button class="l ${sc === "all" ? "on" : ""}" data-act="sa-md-sc" data-v="all">Depuis le début</button></div>
+    <div class="row statchips">${MD_STATS.map(([id, l]) => `<button class="chip ${k === id ? "on" : ""}" data-act="sa-md-k" data-v="${id}">${l}</button>`).join("")}</div>
+    ${body}
+    <p class="muted small">Tous les joueurs qui ont un profil, avec toutes leurs soirées, où qu'elles aient été jouées. Les coupes se gagnent dans les cercles.</p>
+    ${!me ? `<button class="btn block" data-act="px-mine">Créer mon profil pour y apparaître</button>` : pfAccord() !== "oui" ? `<p class="small">Les autres ne te voient pas encore : <button class="linkbtn" data-act="sa-md-accord">partager mes stats</button></p>` : ""}</section>`;
+}
+
+/* ---------- Coupes de cercle (2026-12-17) : depuis l'hiver 2026-27, les coupes de saison ne tombent que dans les cercles ---------- */
+// chaque téléphone calcule le palmarès de ses cercles à partir des soirées en ligne de leurs membres : même résultat partout
+const CC_DEBUT = new Date(2026, 11, 1);
+function saisonDe(k) { const [y, id] = String(k).split("-"); const i = SAISONS.findIndex(x => x[0] === id); return saisonOf(new Date(+y, i === 0 ? 0 : i * 3, 15)); }
+const ccNouvelle = k => saisonDe(k).start >= CC_DEBUT;
+function ccResultat(list, gids, sa) {
+  const S = pfEtat(list), keep = {}; Object.keys(state).forEach(k => { keep[k] = state[k]; });
+  try {
+    Object.assign(state, S);
+    const { ss, ps } = saisonData(sa.k); const ids = gids.map(g => "g:" + g); const { pts, gam } = totals(ps);
+    const nm = id => (S.players[id] || {}).name || "?", out = t => t ? { g: t.who.map(x => x.slice(2)), n: t.who.map(nm), v: t.v } : null;
+    return { n: ss.length, lum: out(topOf(pts, ids)), ten: out(topOf(gam, ids)) };
+  } finally { Object.assign(state, keep); }
+}
+let ccBusy = false;
+async function ccCeremonie() {
+  const me = pfMoi(); if (ccBusy || !me || !FB_FS || !canWrite) return;
+  const now = saisonNow(), ks = [];
+  for (let d = new Date(CC_DEBUT); ;) { const sa = saisonOf(new Date(d.getFullYear(), d.getMonth(), 15)); if (sa.end > now) break; ks.push(sa); d = sa.end; }
+  if (!ks.length) return;
+  ccBusy = true;
+  try {
+    for (const c of pfMine()) {
+      const todo = ks.filter(sa => !state.records["cercle-" + c.id + "-" + sa.k]); if (!todo.length) continue;
+      let doc; try { doc = await pfCercleDoc(c.id).get(); } catch (e) { continue; } if (!doc.exists) continue;
+      const gids = Object.keys(doc.data().m || {}).filter(g => !pfIsDead(g)); if (!gids.length) continue;
+      const cn = String(doc.data().n || c.n || "Cercle").slice(0, 30);
+      const list = await pfSoireesDe(gids);
+      todo.forEach(sa => {
+        const r = ccResultat(list, gids, sa);
+        const rec = { k: sa.k, nom: sa.nom, e: sa.e, cid: c.id, cn, lum: [], ten: [], lumG: r.lum ? r.lum.g : [], lumN: r.lum ? r.lum.n : [], pts: r.lum ? r.lum.v : 0,
+          tenG: r.ten ? r.ten.g : [], tenN: r.ten ? r.ten.n : [], gam: r.ten ? r.ten.v : 0, n: r.n, at: new Date().toISOString() };
+        put("records", "cercle-" + c.id + "-" + sa.k, rec);
+        if (sa.k !== ks[ks.length - 1].k || !r.n) return; // la cérémonie : seulement la saison qui vient de finir
+        const nom = sa.nom + " · " + cn;
+        if (r.ten) { TroMusic.preloadThemes([["ten-" + coupeSaison(sa.k), 3]]); announce({ coupeNoire: { s: coupeSaison(sa.k), nom, who: [], whoN: r.ten.n, why: coupeNoireWhy(rec) } }); }
+        if (r.lum) { TroMusic.preloadThemes([[coupeSaison(sa.k), 3]]); announce({ coupe: { s: coupeSaison(sa.k), nom, who: [], whoN: r.lum.n, why: coupeWhy(rec) } }); }
+      });
+    }
+  } catch (e) {} finally { ccBusy = false; }
+}
+// les coupes de cercle d'un joueur (par son profil)
+function ccDe(id, f) { const g = (state.players[id] || {}).gid; if (!g) return []; return Object.entries(state.records).filter(([k, r]) => k.startsWith("cercle-") && r && (r[f] || []).includes(g)).map(([k, r]) => Object.assign({}, r, { rk: k, nom: r.nom + " · " + r.cn })); }
 
 /* ---------- Saisons de 3 mois, Joueur du mois, classements par stat ---------- */
 const SAISONS = [["hiver", "Hiver", "❄️"], ["printemps", "Printemps", "🌸"], ["ete", "Été", "☀️"], ["automne", "Automne", "🍂"]];
@@ -6405,11 +6492,13 @@ function viewSaison() {
   ${pal.length ? `<section><h2>Palmarès des saisons</h2><div class="titles">${pal.map(r => `<div class="title-card"><span class="t">${esc(r.e)} ${esc(r.nom)}</span><span class="why">👑 ${esc(r.lum.map(name).join(", ") || "—")} (${r.pts} pts) · 😈 ${esc(r.ten.map(name).join(", ") || "—")} (${r.gam} gorg.)</span></div>`).join("")}</div></section>` : ""}`;
 }
 function viewAllTime() {
-  const sc = ui.allScope || "saison";
+  const md = typeof FB_CONF !== "undefined" && FB_CONF && FB_CONF.projectId; // le mondial a besoin du site en ligne
+  const wh = md ? (ui.allWhere || "monde") : "tel", sc = ui.allScope === "all" ? "all" : "saison";
   return `<section><button class="btn block" data-act="px-mine">📱 ${pxOwner() ? "Mon QR joueur" : "Créer mon QR joueur"}</button></section>
   ${typeof pfCerclesHTML === "function" ? pfCerclesHTML() : ""}
-  <div class="seg scope" role="tablist"><button class="l ${sc === "saison" ? "on" : ""}" data-act="sa-scope" data-v="saison">Saison</button><button class="l ${sc === "all" ? "on" : ""}" data-act="sa-scope" data-v="all">Depuis le début</button></div>
-  ${sc === "saison" ? viewSaison() : viewAllTimeBase()}`;
+  ${md ? `<div class="seg scope" role="tablist"><button class="l ${wh === "monde" ? "on" : ""}" data-act="sa-where" data-v="monde">Mondial</button><button class="l ${wh === "tel" ? "on" : ""}" data-act="sa-where" data-v="tel">Ce téléphone</button></div>` : ""}
+  ${wh === "monde" ? viewMonde() : `<div class="seg scope" role="tablist"><button class="l ${sc === "saison" ? "on" : ""}" data-act="sa-scope" data-v="saison">Saison</button><button class="l ${sc === "all" ? "on" : ""}" data-act="sa-scope" data-v="all">Depuis le début</button></div>
+  ${sc === "all" ? viewAllTimeBase() : viewSaison()}`}`;
 }
 function saisonSummary(id) {
   const sa = saisonOf(saisonNow()); const { ss, ps } = saisonData(sa.k); const m = statMaps(ps, ss);
@@ -6436,14 +6525,15 @@ function saisonCeremonie() {
   if (complet) Object.keys(old).sort().forEach(k => {
     const r0 = state.records["saison-" + k]; const { rec } = saisonRec(k, old[k]);
     if (!(rec.n > (r0.n || 0)) || saisonSig(rec) === saisonSig(r0)) return;
-    put("records", "saison-" + k, Object.assign({}, rec, { at: r0.at || rec.at, maj: new Date().toISOString() }));
+    put("records", "saison-" + k, Object.assign({}, rec, { at: r0.at || rec.at, maj: new Date().toISOString() }, r0.nocup ? { nocup: 1 } : {}));
     toast(`${old[k].e} Palmarès ${old[k].nom} mis à jour : une soirée de cette saison est arrivée.`);
   });
   const ks = Object.keys(done).sort(); if (!ks.length) return;
   ks.forEach((k, i) => {
     const sa = done[k]; const { ss, lum, ten, rec } = saisonRec(k, sa);
-    put("records", "saison-" + k, rec);
-    if (i === ks.length - 1) {
+    const nocup = ccNouvelle(k); // depuis l'hiver 2026-27 : le palmarès du téléphone reste, les coupes se gagnent dans les cercles
+    put("records", "saison-" + k, nocup ? Object.assign(rec, { nocup: 1 }) : rec);
+    if (i === ks.length - 1 && !nocup) {
       if (ten) { if (typeof coupeNoireReveal === "function") { TroMusic.preloadThemes([["ten-" + coupeSaison(k), 3]]); announce({ coupeNoire: { s: coupeSaison(k), nom: sa.nom, who: ten.who, why: coupeNoireWhy(rec) } }); } else announce({ k: "ten", e: "😈", t: "Roi des Ténèbres de la saison", who: ten.who, why: `${sa.nom} : ${ten.v} gorgées en ${ss.length} soirées` }); }
       if (lum) { if (typeof coupeReveal === "function") { TroMusic.preloadThemes([[coupeSaison(k), 3]]); announce({ coupe: { s: coupeSaison(k), nom: sa.nom, who: lum.who, why: coupeWhy(rec) } }); } else announce({ k: "lum", e: "👑", t: "Champion de la saison", who: lum.who, why: `${sa.nom} : ${lum.v} points en ${ss.length} soirées` }); }
     }
@@ -6458,6 +6548,10 @@ function saisonCeremonie() {
 function saAction(act, el) {
   if (act === "sa-scope") ui.allScope = el.dataset.v;
   if (act === "sa-stat") ui.stat = el.dataset.v;
+  if (act === "sa-where") ui.allWhere = el.dataset.v;
+  if (act === "sa-md-sc") ui.mdSc = el.dataset.v;
+  if (act === "sa-md-k") ui.mdK = el.dataset.v;
+  if (act === "sa-md-accord") { pfAccordAsk(() => { pfSync(0); setTimeout(() => mdFetch(1), 4000); }); return; }
   render();
 }
 
@@ -9212,14 +9306,15 @@ const COUPE_INFO = { automne: ["Le Calice des Moissons", "230,140,80", "Automne"
   printemps: ["Le Graal des Roses", "240,120,130", "Printemps", "Champion du Printemps"], ete: ["La Coupe du Solstice", "245,200,90", "Été", "Champion de l'Été"] };
 const COUPE_ORDRE = ["automne", "hiver", "printemps", "ete"];
 const coupeSaison = k => String(k).split("-")[1];
-const coupesDe = id => Object.entries(state.records).filter(([k, r]) => k.startsWith("saison-") && r && (r.lum || []).includes(id)).map(([, r]) => r).sort((a, b) => a.k.localeCompare(b.k));
+const coupesDe = id => Object.entries(state.records).filter(([k, r]) => k.startsWith("saison-") && r && !r.nocup && (r.lum || []).includes(id)).map(([k, r]) => Object.assign({}, r, { rk: k }))
+  .concat(typeof ccDe === "function" ? ccDe(id, "lumG") : []).sort((a, b) => a.k.localeCompare(b.k));
 const coupeWhy = r => `${r.pts} points en ${r.n} soirée${r.n > 1 ? "s" : ""}`;
 
 function coupeReveal(c, done) {
   const [cname, rc] = COUPE_INFO[c.s];
   TroMusic.themePlay(c.s, 3);
   const el = document.createElement("div"); el.className = "cp-rv"; el.style.setProperty("--rc", rc); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", cname);
-  el.innerHTML = `<canvas class="gl"></canvas><div class="cp-glow"></div><div class="cp-flash"></div><div class="cp-txt"><div class="cp-tier">Champion de la saison · ${esc(c.nom)}</div><div class="cp-nm"></div><div class="cp-who">${esc(c.who.map(name).join(", "))} · ${esc(c.why)}</div></div><div class="cp-tap">Touche pour continuer</div>`;
+  el.innerHTML = `<canvas class="gl"></canvas><div class="cp-glow"></div><div class="cp-flash"></div><div class="cp-txt"><div class="cp-tier">Champion de la saison · ${esc(c.nom)}</div><div class="cp-nm"></div><div class="cp-who">${esc((c.whoN || c.who.map(name)).join(", "))} · ${esc(c.why)}</div></div><div class="cp-tap">Touche pour continuer</div>`;
   document.body.appendChild(el);
   let st = null, gone = false;
   const ease = x => 1 - Math.pow(1 - x, 3);
@@ -9248,7 +9343,7 @@ function coupeVitrineHTML(id) {
   const cells = COUPE_ORDRE.map(s => {
     const w = won.filter(r => coupeSaison(r.k) === s), [cname, , , champ] = COUPE_INFO[s];
     return w.length
-      ? `<button class="tro-cell" data-act="cp-show" data-k="${esc(w[w.length - 1].k)}" aria-label="${esc(cname)}"><img class="cp-img" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small class="tro-max">${w.length > 1 ? "× " + w.length + " · " : ""}${esc(w.map(r => r.nom).join(", "))}</small></button>`
+      ? `<button class="tro-cell" data-act="cp-show" data-k="${esc(w[w.length - 1].rk)}" aria-label="${esc(cname)}"><img class="cp-img" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small class="tro-max">${w.length > 1 ? "× " + w.length + " · " : ""}${esc(w.map(r => r.nom).join(", "))}</small></button>`
       : `<div class="tro-cell lock"><img class="cp-img lock" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small>${esc(champ)}</small></div>`;
   });
   return `<h4 class="sub">Coupes de saison <span class="muted small">${won.length}</span></h4><div class="cp-grid">${cells.join("")}</div>`;
@@ -9278,14 +9373,15 @@ async function coupeThumbs() {
   cpBusy = false;
 }
 function coupeAction(act, el) {
-  if (act === "cp-show") { const r = state.records["saison-" + el.dataset.k]; if (r) coupeReveal({ s: coupeSaison(r.k), nom: r.nom, who: r.lum || [], why: coupeWhy(r) }); }
+  if (act === "cp-show") { const r = state.records[el.dataset.k]; if (r) coupeReveal({ s: coupeSaison(r.k), nom: r.cn ? r.nom + " · " + r.cn : r.nom, who: r.lum || [], whoN: r.lumN, why: coupeWhy(r) }); }
 }
 
 
 /* ---------- Coupes des Ténèbres : le Roi des Ténèbres de la saison (le plus de gorgées bues) reçoit la coupe sombre de sa saison ---------- */
 const TEN_INFO = { automne: ["Le Calice des Cornes", "190,64,44", "Automne", "Roi des Ténèbres de l'Automne"], hiver: ["Le Calice du Gel Éternel", "140,130,240", "Hiver", "Roi des Ténèbres de l'Hiver"],
   printemps: ["Le Graal Étranglé", "210,30,44", "Printemps", "Roi des Ténèbres du Printemps"], ete: ["La Couronne d'Éclipse", "240,100,40", "Été", "Roi des Ténèbres de l'Été"] };
-const coupesNoiresDe = id => Object.entries(state.records).filter(([k, r]) => k.startsWith("saison-") && r && (r.ten || []).includes(id)).map(([, r]) => r).sort((a, b) => a.k.localeCompare(b.k));
+const coupesNoiresDe = id => Object.entries(state.records).filter(([k, r]) => k.startsWith("saison-") && r && !r.nocup && (r.ten || []).includes(id)).map(([k, r]) => Object.assign({}, r, { rk: k }))
+  .concat(typeof ccDe === "function" ? ccDe(id, "tenG") : []).sort((a, b) => a.k.localeCompare(b.k));
 const coupeNoireWhy = r => `${r.gam} gorgées en ${r.n} soirée${r.n > 1 ? "s" : ""}`;
 // Coupes des Ténèbres : bruitages de la révélation, calés sur l'image (la coupe monte de 0,3 à 2,9 s, choc, puis le nom s'écrit à 3,9 s)
 function coupeNoireSfx(ctx, s, dest) {
@@ -9345,7 +9441,7 @@ function coupeNoireReveal(c, done) {
   const [cname, rc] = TEN_INFO[c.s];
   TroMusic.themePlay("ten-" + c.s, 3);
   const el = document.createElement("div"); el.className = "cp-rv"; el.style.setProperty("--rc", rc); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", cname);
-  el.innerHTML = `<canvas class="gl"></canvas><div class="cp-glow"></div><div class="cp-flash"></div><div class="cp-txt"><div class="cp-tier">Roi des Ténèbres · ${esc(c.nom)}</div><div class="cp-nm"></div><div class="cp-who">${esc(c.who.map(name).join(", "))} · ${esc(c.why)}</div></div><div class="cp-tap">Touche pour continuer</div>`;
+  el.innerHTML = `<canvas class="gl"></canvas><div class="cp-glow"></div><div class="cp-flash"></div><div class="cp-txt"><div class="cp-tier">Roi des Ténèbres · ${esc(c.nom)}</div><div class="cp-nm"></div><div class="cp-who">${esc((c.whoN || c.who.map(name)).join(", "))} · ${esc(c.why)}</div></div><div class="cp-tap">Touche pour continuer</div>`;
   document.body.appendChild(el);
   let st = null, gone = false;
   const ease = x => 1 - Math.pow(1 - x, 3);
@@ -9373,7 +9469,7 @@ function coupeNoireVitrineHTML(id) {
   const cells = COUPE_ORDRE.map(s => {
     const w = won.filter(r => coupeSaison(r.k) === s), [cname, , , roi] = TEN_INFO[s];
     return w.length
-      ? `<button class="tro-cell" data-act="cpn-show" data-k="${esc(w[w.length - 1].k)}" aria-label="${esc(cname)}"><img class="cpn-img" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small class="tro-max">${w.length > 1 ? "× " + w.length + " · " : ""}${esc(w.map(r => r.nom).join(", "))}</small></button>`
+      ? `<button class="tro-cell" data-act="cpn-show" data-k="${esc(w[w.length - 1].rk)}" aria-label="${esc(cname)}"><img class="cpn-img" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small class="tro-max">${w.length > 1 ? "× " + w.length + " · " : ""}${esc(w.map(r => r.nom).join(", "))}</small></button>`
       : `<div class="tro-cell lock"><img class="cpn-img lock" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small>${esc(roi)}</small></div>`;
   });
   return `<h4 class="sub">Coupes des Ténèbres <span class="muted small">${won.length}</span></h4><div class="cp-grid">${cells.join("")}</div>`;
@@ -9404,7 +9500,7 @@ async function coupeNoireThumbs() {
   cpnBusy = false;
 }
 function coupeNoireAction(act, el) {
-  if (act === "cpn-show") { const r = state.records["saison-" + el.dataset.k]; if (r) coupeNoireReveal({ s: coupeSaison(r.k), nom: r.nom, who: r.ten || [], why: coupeNoireWhy(r) }); }
+  if (act === "cpn-show") { const r = state.records[el.dataset.k]; if (r) coupeNoireReveal({ s: coupeSaison(r.k), nom: r.cn ? r.nom + " · " + r.cn : r.nom, who: r.ten || [], whoN: r.tenN, why: coupeNoireWhy(r) }); }
 }
 
 /* ---------- C'est de gauche ou c'est de droite : un joueur désigné, l'appli connaît la réponse ---------- */
