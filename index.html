@@ -6064,14 +6064,17 @@ function pxSheet(sh) {
   }
   if (sh.step === "px-qrj") {
     return box("QR joueur", `<h3>Le QR joueur de ${esc(sh.data.n)}</h3><p class="muted small">Pour l'ajouter à une soirée, le maître du jeu le scanne depuis l'appli : écran des joueurs, bouton 📷 Scanner les QR.</p>
-      ${typeof pfSync === "function" && sh.data.g && (!pxOwner() || pxOwnerVide(sh.data.g)) ? `<button class="btn primary block" data-act="px-reprendre">C'est moi : récupérer mon profil ici</button><p class="muted small center">Tes soirées reviennent sur ce téléphone, même celles comptées sur le téléphone d'un autre.${pxOwner() ? " Le profil de ce téléphone est remplacé par celui-ci." : ""}</p>` : ""}${pxInstallHTML()}${close}`);
+      ${typeof pfSync === "function" && sh.data.g && (!pxOwner() || pxOwnerVide(sh.data.g, sh.data.n)) ? `<button class="btn primary block" data-act="px-reprendre">C'est moi : récupérer mon profil ici</button><p class="muted small center">Tes soirées reviennent sur ce téléphone, même celles comptées sur le téléphone d'un autre.${pxOwner() ? " Le profil de ce téléphone est remplacé par celui-ci." : ""}</p>` : ""}${pxInstallHTML()}${close}`);
   }
   return "";
 }
 // le propriétaire de ce téléphone n'a compté aucune soirée ici (seulement des soirées récupérées) : il peut reprendre son vrai profil
 // (ex. Thomas, 2026-12-17 : nouveau profil créé sur son téléphone, ses soirées comptées sous l'ancien chez Clément)
-function pxOwnerVide(g) {
+// ou il porte le même nom que le profil du lien (Thomas, 2026-12-17 : 3 soirées comptées sur son téléphone sous un 3e profil) :
+// ses soirées partent alors en ligne sous le vrai profil
+function pxOwnerVide(g, n) {
   const o = pxOwner(); if (!o || g === o.g) return false;
+  const pl = state.players[o.pid]; if (n && pl && pxNorm(pl.name) === pxNorm(n)) return true;
   return !Object.values(state.soirees).some(s => !s.imported && (s.playerIds || []).includes(o.pid));
 }
 function pxOpen(kind, d) {
@@ -6282,7 +6285,7 @@ function pxAction(act, el) {
     case "px-scan": pxScanOpen(); return;
     case "px-reprendre": {
       const d = ui.sheet && ui.sheet.data; if (!d || !d.g) return;
-      const old = pxOwner(); if (old && !pxOwnerVide(d.g)) return;
+      const old = pxOwner(); if (old && !pxOwnerVide(d.g, d.n)) return;
       const pl = Object.values(state.players).find(p => p.gid === d.g);
       // le joueur de ce téléphone garde ses soirées récupérées et prend le vrai profil (elles reviennent ensuite à jour depuis le serveur)
       const rec = pl ? Object.assign({}, pl, { hidden: false }) : old && state.players[old.pid] ? Object.assign({}, state.players[old.pid], { gid: d.g, hidden: false })
