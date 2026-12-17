@@ -7625,6 +7625,7 @@ const TRO_SECRETS = [
 ].filter(z => !TRO_EN_ATTENTE.includes(z.id));
 const TRO_METAL = ["bronze", "argent", "or"];
 const troCounts = s => s.closed && (typeof soireeCompte !== "function" || soireeCompte(s));
+const SEC_DEBUT = "2026-12-16T23:00:00.000Z"; // 17/12/2026 à minuit (Paris) : début des trophées secrets
 function troStats(id, exclude, upto) {
   TRO[6].st[2][1] = TRO_GAMES().length; // Archimage : tous les jeux
   const all = Object.values(state.soirees).filter(s => s.id !== exclude && troCounts(s) && (!upto || String(s.date) <= upto));
@@ -7632,7 +7633,9 @@ function troStats(id, exclude, upto) {
   const ps = Object.values(state.parties).filter(p => sids.has(p.soireeId));
   const { gam, cs } = totals(ps);
   const has = (s, t) => (s.titles || []).some(x => x.t === t && (x.who || []).includes(id));
-  const run = t => { let best = 0, r = 0; mine.forEach(s => { r = has(s, t) ? r + 1 : 0; best = Math.max(best, r); }); return best; };
+  // secrets : sans rétroactivité (Clément, 17/12/2026), seules les soirées depuis leur mise en ligne comptent
+  const mineS = mine.filter(s => String(s.date) >= SEC_DEBUT);
+  const run = t => { let best = 0, r = 0; mineS.forEach(s => { r = has(s, t) ? r + 1 : 0; best = Math.max(best, r); }); return best; };
   const wonGames = new Set(), cartes = new Set(TRO_CARTES()); let w = 0, rit = 0, duel = 0, pacte = 0, strat = 0, remontada = false;
   const ritW = {}, carteW = {}; // par soirée : Rituels gagnés, jeux de cartes gagnés
   ps.forEach(p => { (p.gamelles || []).forEach(g => { if (g.pacte && g.p === id) pacte++; });
@@ -7652,7 +7655,7 @@ function troStats(id, exclude, upto) {
   // secrets calculés soirée par soirée
   const bySo = {}; ps.forEach(p => (bySo[p.soireeId] = bySo[p.soireeId] || []).push(p));
   let fleau = false, tyran = false, chelem = false, styx = false, intouchable = false;
-  mine.forEach(s => { const n = (s.playerIds || []).length, lum = has(s, "Le Porteur de Lumière"), sp = bySo[s.id] || [];
+  mineS.forEach(s => { const n = (s.playerIds || []).length, lum = has(s, "Le Porteur de Lumière"), sp = bySo[s.id] || [];
     if (n >= 6 && lum && has(s, "Le Roi des Ténèbres")) fleau = true;
     if (n >= 6 && (ritW[s.id] || 0) >= 10) tyran = true;
     if (carteW[s.id] && carteW[s.id].size >= 3) chelem = true;
@@ -7660,7 +7663,7 @@ function troStats(id, exclude, upto) {
       if (lum && (t.cs[id] || 0) >= 10) styx = true;
       if (sp.filter(p => p.status === "done" && (p.players || []).includes(id)).length >= 5 && !(t.gam[id] || 0)) intouchable = true; } });
   // Le Fidèle : le plus long enchaînement de mois avec au moins une soirée
-  const ms = [...new Set(mine.map(s => { const d = new Date(s.date); return d.getFullYear() * 12 + d.getMonth(); }))].sort((a, b) => a - b);
+  const ms = [...new Set(mineS.map(s => { const d = new Date(s.date); return d.getFullYear() * 12 + d.getMonth(); }))].sort((a, b) => a - b);
   let moisRun = 0, mr = 0; ms.forEach((m, i) => { mr = i && m === ms[i - 1] + 1 ? mr + 1 : 1; moisRun = Math.max(moisRun, mr); });
   const x = { so: mine.length, lum: mine.filter(s => has(s, "Le Porteur de Lumière")).length, ten: mine.filter(s => has(s, "Le Roi des Ténèbres")).length,
     ga: gam[id] || 0, cs: cs[id] || 0, w, jeux: [...wonGames].filter(g => TRO_GAMES().includes(g)).length, fun: funSet.size, jdm, rit, duel, pacte, strat,
