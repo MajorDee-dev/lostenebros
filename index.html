@@ -6064,9 +6064,15 @@ function pxSheet(sh) {
   }
   if (sh.step === "px-qrj") {
     return box("QR joueur", `<h3>Le QR joueur de ${esc(sh.data.n)}</h3><p class="muted small">Pour l'ajouter à une soirée, le maître du jeu le scanne depuis l'appli : écran des joueurs, bouton 📷 Scanner les QR.</p>
-      ${typeof pfSync === "function" && sh.data.g && !pxOwner() ? `<button class="btn primary block" data-act="px-reprendre">C'est moi : récupérer mon profil ici</button><p class="muted small center">Tes soirées reviennent sur ce téléphone, même celles comptées sur le téléphone d'un autre.</p>` : ""}${pxInstallHTML()}${close}`);
+      ${typeof pfSync === "function" && sh.data.g && (!pxOwner() || pxOwnerVide(sh.data.g)) ? `<button class="btn primary block" data-act="px-reprendre">C'est moi : récupérer mon profil ici</button><p class="muted small center">Tes soirées reviennent sur ce téléphone, même celles comptées sur le téléphone d'un autre.${pxOwner() ? " Le profil vide de ce téléphone est remplacé." : ""}</p>` : ""}${pxInstallHTML()}${close}`);
   }
   return "";
+}
+// le propriétaire de ce téléphone a un profil encore vide (aucune soirée) : il peut reprendre son vrai profil
+// (ex. Thomas, 2026-12-17 : nouveau profil créé sur son téléphone, ses soirées comptées sous l'ancien)
+function pxOwnerVide(g) {
+  const o = pxOwner(); if (!o || g === o.g) return false;
+  return !Object.values(state.soirees).some(s => (s.playerIds || []).includes(o.pid));
 }
 function pxOpen(kind, d) {
   if (kind !== "j") d = pxClean(d);
@@ -6276,9 +6282,12 @@ function pxAction(act, el) {
     case "px-scan": pxScanOpen(); return;
     case "px-reprendre": {
       const d = ui.sheet && ui.sheet.data; if (!d || !d.g) return;
+      const old = pxOwner(); if (old && !pxOwnerVide(d.g)) return;
       const pl = Object.values(state.players).find(p => p.gid === d.g);
       const rec = pl ? Object.assign({}, pl, { hidden: false }) : { id: uid(), name: d.n, gid: d.g, created: new Date().toISOString() };
       put("players", rec.id, rec); pxSetOwner(rec);
+      // l'ancien profil vide disparaît de ce téléphone (il n'avait aucune soirée)
+      if (old && state.players[old.pid] && old.pid !== rec.id) { const r0 = Object.assign({}, state.players[old.pid], { hidden: true }); delete r0.gid; put("players", old.pid, r0); }
       ui.sheet = null; ui.tab = "all"; toast("Profil récupéré, tes soirées arrivent…"); pfSync(); break;
     }
     case "px-scan-stop": pxScanClose(); return;
@@ -6317,7 +6326,7 @@ async function pxCopieLien() {
   try { document.execCommand("copy"); ok(); } catch (e) { toast("Copie impossible : fais une capture de ton QR joueur."); } ta.remove();
 }
 function pxCodeHTML() {
-  if (pxOwner() || !pxInstalled()) return "";
+  if ((pxOwner() && !pxOwnerVide()) || !pxInstalled()) return "";
   return `<div class="px-inst"><b>Tu as déjà ton profil ?</b><p class="small">Colle ici le lien copié avant d'installer l'appli.</p><form class="px-code"><input id="px-code" placeholder="Colle ton lien" autocomplete="off" aria-label="Ton lien joueur"><button class="btn" type="submit">OK</button></form></div>`;
 }
 document.addEventListener("submit", e => {
