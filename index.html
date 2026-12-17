@@ -592,6 +592,8 @@ html, body { max-width: 100%; } .app { min-width: 0; overflow-wrap: anywhere; }
 @media (min-width:480px){.cp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cp-img{display:block;width:100%;max-width:120px;aspect-ratio:4/5;border-radius:10px;object-fit:cover;background:radial-gradient(circle at 50% 45%,rgba(255,170,80,.12),transparent 70%),#0a0504}
 .cp-img.lock{filter:grayscale(1) brightness(.5) contrast(1.15);opacity:.55}
+.cpn-img{display:block;width:100%;max-width:120px;aspect-ratio:4/5;border-radius:10px;object-fit:cover;background:radial-gradient(circle at 50% 45%,rgba(200,40,40,.14),transparent 70%),#070203}
+.cpn-img.lock{filter:grayscale(1) brightness(.45) contrast(1.2);opacity:.5}
 .cp-rv{position:fixed;inset:0;z-index:60;background:#000;overflow:hidden;cursor:pointer;animation:rv-in .3s ease-out}
 .cp-rv canvas.gl{position:absolute;inset:0;width:100%;height:100%;z-index:2}
 .cp-glow{position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 50% 40%,rgba(var(--rc),.35),transparent 60%);opacity:0;transition:opacity 1.2s}
@@ -3802,7 +3804,7 @@ function profileHTML(id) {
       ${noire && noire[1].gam ? `<p>🕳️ Sa bête noire : <b>${esc(G[noire[0]].name)}</b> (${(noire[1].gam / noire[1].n).toFixed(1)} châtiments par partie)</p>` : ""}
       ${rec && rec.playerId === id ? `<p>👏 Détient le record Tracks : <b>${rec.value} cartes</b></p>` : ""}</div>` : ""}
     ${saisonProfileHTML(id)}${pxMeHTML(id)}${pxExtHTML(id)}
-    ${troVitrineHTML(id)}${typeof coupeVitrineHTML === "function" ? coupeVitrineHTML(id) : ""}
+    ${troVitrineHTML(id)}${typeof coupeVitrineHTML === "function" ? coupeVitrineHTML(id) : ""}${typeof coupeNoireVitrineHTML === "function" ? coupeNoireVitrineHTML(id) : ""}
     <h4 class="sub">Titres</h4>
     ${Object.keys(tally).length ? `<div class="row">${Object.entries(tally).sort((a, b) => b[1].n - a[1].n).map(([t, v]) => `<span class="chip on">${esc(v.e || "🏆")} ${esc(t)}${v.n > 1 ? ` ×${v.n}` : ""}</span>`).join("")}</div>` : `<p class="muted small">Aucun titre pour l'instant.</p>`}
     <h4 class="sub">Par jeu</h4>
@@ -6404,7 +6406,7 @@ function saisonCeremonie() {
     const sa = done[k]; const { ss, lum, ten, rec } = saisonRec(k, sa);
     put("records", "saison-" + k, rec);
     if (i === ks.length - 1) {
-      if (ten) announce({ k: "ten", e: "😈", t: "Roi des Ténèbres de la saison", who: ten.who, why: `${sa.nom} : ${ten.v} gorgées en ${ss.length} soirées` });
+      if (ten) { if (typeof coupeNoireReveal === "function") { TroMusic.preloadThemes([["ten-" + coupeSaison(k), 3]]); announce({ coupeNoire: { s: coupeSaison(k), nom: sa.nom, who: ten.who, why: coupeNoireWhy(rec) } }); } else announce({ k: "ten", e: "😈", t: "Roi des Ténèbres de la saison", who: ten.who, why: `${sa.nom} : ${ten.v} gorgées en ${ss.length} soirées` }); }
       if (lum) { if (typeof coupeReveal === "function") { TroMusic.preloadThemes([[coupeSaison(k), 3]]); announce({ coupe: { s: coupeSaison(k), nom: sa.nom, who: lum.who, why: coupeWhy(rec) } }); } else announce({ k: "lum", e: "👑", t: "Champion de la saison", who: lum.who, why: `${sa.nom} : ${lum.v} points en ${ss.length} soirées` }); }
     }
   });
@@ -7138,6 +7140,24 @@ function cineStr(b, t0, tier) {
 const CINE = { rev: cineRev, phx: cinePhx, gou: cineGou, con: cineCon, moi: cineMoi, lux: cineLux, nox: cineNox, automne: cineAutomne, hiver: cineHiver, printemps: cinePrintemps, ete: cineEte, mar: cineMar, fantome: cineFantome, fidele: cineFidele, intouchable: cineIntouchable, due: cineDue, fleau: cineFleau, chelem: cineChelem, styx: cineStyx , tyran: cineTyran , str: cineStr };
 // durée de chaque morceau (fin du son + une marge), mesurée
 const CDUR = { rev: [9.8, 12, 16.5], phx: [10.4, 13, 18], gou: [9.5, 11.6, 17.6], con: [10.5, 16, 18.5], moi: [10.3, 17, 21.4], lux: [14, 16.3, 16.4], nox: [14, 15, 15.2], automne: [0, 0, 17.7], hiver: [0, 0, 17.6], printemps: [0, 0, 16.2], ete: [0, 0, 16.6], mar: [9.7, 15, 18.2], fantome: [18.9, 18.9, 18.9], fidele: [18.6, 18.6, 18.6], intouchable: [21.7, 21.7, 21.7], due: [13.3, 17.3, 23.6], fleau: [20.9, 20.9, 20.9], chelem: [14.9, 14.9, 14.9], styx: [24.3, 24.3, 24.3] , tyran: [21.9, 21.9, 21.9] , str: [15.4, 19.2, 23.5] };
+// Coupes des Ténèbres (17/12/2026) : le glas, orgue et chœur en ré mineur qui ne s'éclaire jamais, transposé par saison
+function cineTen(b, t0, o) {
+  const r = o.root || 38, k = x => x + (r - 38), fl = o.flavor || {};
+  roll(b, t0, 1.5, r - 12); let t = t0 + 1.5;
+  const lead = (notes, tt, step, vol = .035) => notes.forEach((n, i) => { organ(b, [k(n)], tt + i * step, i === notes.length - 1 ? step * 2.2 : step * .9, vol); if (fl.harp) pluck(b, k(n) + 12, tt + i * step, .035); });
+  bell(b, k(50), t, .1); timpani(b, t, k(38), .36); organ(b, [k(26), k(38), k(50), k(53), k(57)], t, 2.6, .04); choir(b, [k(62), k(65), k(69)], t, 2.6, .02);
+  lead([74, 77, 76, 74, 73, 74], t + .3, .34); if (fl.celesta) [0, 1, 2, 3].forEach(i => bell(b, k(86) + [0, 3, 1, 0][i], t + .4 + i * .5, .022)); t += 2.7;
+  bell(b, k(46), t, .08); timpani(b, t, k(34), .3); organ(b, [k(34), k(46), k(50), k(53), k(58)], t, 2.5, .04); choir(b, [k(62), k(65), k(70)], t, 2.5, .02);
+  lead([77, 81, 79, 77, 76, 77], t + .3, .32); t += 2.6;
+  roll(b, t, 1.6, k(33)); organ(b, [k(33), k(45), k(49), k(52), k(55)], t, 2.0, .045); choir(b, [k(61), k(64), k(67)], t, 2.0, .024); brass(b, k(57), t, 1.8, .045); brass(b, k(45), t, 1.8, .05); cymbal(b, t + .4, 1.6); t += 2.1;
+  timpani(b, t, k(38), .42); timpani(b, t + .18, k(38), .3);
+  organ(b, [k(26), k(38), k(50), k(53), k(57), k(62)], t, 5.2, .042); choir(b, [k(62), k(65), k(69), k(74)], t, 5.2, .022);
+  brass(b, k(50), t, 3.4, .055); brass(b, k(62), t + .05, 3.0, .04); brass(b, k(65), t + .5, 2.6, .03);
+  [0, 1.3, 2.6].forEach((d, i) => bell(b, k(38) + 12 * (i === 0 ? 1 : 0), t + .4 + d, .09));
+  if (fl.harp) for (let i = 0; i < 8; i++) pluck(b, [k(62), k(65), k(69), k(74)][i % 4] + (i > 3 ? 12 : 0), t + .3 + i * .14, .04);
+}
+const TEN_MUSIC = { automne: { root: 38 }, hiver: { root: 40, flavor: { celesta: 1 } }, printemps: { root: 41, flavor: { harp: 1 } }, ete: { root: 36 } };
+Object.keys(TEN_MUSIC).forEach(s => { CINE["ten-" + s] = (b, t0) => cineTen(b, t0, TEN_MUSIC[s]); CDUR["ten-" + s] = [17, 17, 17]; });
 const isCup = id => ["automne", "hiver", "printemps", "ete"].includes(id);
 const cineDur = (id, tier) => CDUR[id][tier - 1];
 // remplace themePlay / themeRender pour les thèmes recomposés ; les autres gardent leur version
@@ -8296,6 +8316,855 @@ function makeStage(canvas, idx, opts = {}) {
   return { load };
 })();
 
+/* ---------- Coupes des Ténèbres en 3D (17/12/2026) : la coupe du joueur qui a bu le plus de gorgées de la saison.
+   Module à part : les coupes de Lumière (Coupe3D) ne sont pas touchées ; three.js est chargé par Coupe3D.load(). ---------- */
+const CoupeNoire3D = (function () {
+  let ready = null;
+  function load() { if (!ready) ready = Coupe3D.load().then(() => build()).catch(e => { ready = null; throw e; }); return ready; }
+  function build() {
+let PLATE = null;
+const SEAS = { automne: { season: "Automne 2026", accent: "#b85a40", rc: "190,64,44", bg: [34, 10, 8] }, hiver: { season: "Hiver 2026-27", accent: "#9a9cf0", rc: "140,130,240", bg: [16, 16, 42] },
+  printemps: { season: "Printemps 2027", accent: "#e0404c", rc: "210,30,44", bg: [46, 6, 14] }, ete: { season: "Été 2027", accent: "#f08040", rc: "240,100,40", bg: [42, 12, 4] } };
+const CUPS = [
+  ["automne", "c", "Automne", "Le Calice des Cornes", "Un grand calice de fer noir élancé, ceint de grenats. Les cornes d'abondance partent du nœud du pied, s'écartent et se dressent au-dessus de la lèvre comme une lyre. Sur chacune, un corbeau aux ailes dressées et aux yeux de grenat. Une couronne de feuilles mortes borde la coupe.", ["Fer noir", "Cornes en lyre", "Corbeaux"]],
+  ["hiver", "b", "Hiver", "Le Calice du Gel Éternel", "Un calice gothique d'acier noir : une couronne de pinacles autour du pied, des arcs en ogive sertis d'améthystes sur la panse. Le gel monte d'un côté et dévore la coupe.", ["Acier noir", "Pinacles", "Améthyste"]],
+  ["printemps", "a", "Printemps", "Le Graal Étranglé", "La coupe de verre pleine de sang du Graal, posée dans le pied et la ceinture sertie de rubis d'un calice de bronze noir. Une cage de ronces l'enserre, trois ronces étranglent le pied, des roses noires fleurissent et le sang coule sur le verre.", ["Verre sang", "Bronze noir", "Ronces et rubis"]],
+  ["ete", "c", "Été", "La Couronne d'Éclipse", "Le calice d'or noir surmonté du grand anneau de flammes où la lune noire passe devant le soleil. Ajouts : une ceinture de rubis sertis d'or, des filets et un rang de perles d'or, une frise de petites flammes, un soleil d'or au grand rubis sur la face et au dos, des rubis au nœud et des grenats au pied.", ["Or noir", "Rubis", "Anneau de flammes"]]
+].map(([s, v, lab, name, text, mats]) => Object.assign({ id: s + "-" + v, s, v: v.toUpperCase(), lab, name, text, mats }, SEAS[s]));
+const SNAME = { automne: "Automne", hiver: "Hiver", printemps: "Printemps", ete: "Été" };
+
+/* ================= outils ================= */
+const T = window.THREE;
+const V2 = (x, y) => new T.Vector2(x, y), V3 = (x, y, z) => new T.Vector3(x, y, z);
+const cnv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const fbm = (x, y) => { let s = 0, a = .5; for (let k = 0; k < 5; k++) { s += a * vnoise(x, y); x *= 2.03; y *= 2.03; a *= .5; } return s; };
+const CANV = {}; // les dessins (canvas) sont partagés, les textures sont faites par scène
+function tex(c, srgb) { const t = new T.CanvasTexture(c); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = T.RepeatWrapping; return t; }
+
+/* ---------- marbre noir veiné d'or (socle) ---------- */
+function marbleCanvases() {
+  if (CANV.marble) return CANV.marble;
+  const W = 512, H = 256, [cc, c] = cnv(W, H), [cr, r] = cnv(W, H), ic = c.createImageData(W, H), ir = r.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = x / W * 6, ny = y / H * 3, t = fbm(nx, ny) * 5;
+    const v1 = Math.pow(1 - Math.abs(Math.sin((nx + ny * .6) * 2.2 + t)), 18), v2 = Math.pow(1 - Math.abs(Math.sin((nx * .7 - ny) * 3.1 + t * 1.3)), 40);
+    const base = 6 + fbm(nx * 3, ny * 3) * 12, i = (y * W + x) * 4, red = Math.min(1, v2 * 1.6);
+    ic.data[i] = base + v1 * 34 + red * 170; ic.data[i + 1] = base * .7 + v1 * 22 + red * 12; ic.data[i + 2] = base * .7 + v1 * 26 + red * 18; ic.data[i + 3] = 255;
+    ir.data[i] = 0; ir.data[i + 1] = 40 + v1 * 50 + red * 20; ir.data[i + 2] = red * 140; ir.data[i + 3] = 255;
+  }
+  c.putImageData(ic, 0, 0); r.putImageData(ir, 0, 0); return CANV.marble = { map: cc, mr: cr };
+}
+
+
+
+/* ---------- textures de particules et d'éclats ---------- */
+function sprite(kind) {
+  if (CANV["s-" + kind]) return CANV["s-" + kind];
+  const [c, x] = cnv(64, 64); x.translate(32, 32);
+  if (kind === "glint") { const g = x.createRadialGradient(0, 0, 0, 0, 0, 32); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.08, "rgba(255,240,210,.5)"); g.addColorStop(.3, "rgba(255,220,160,.06)"); g.addColorStop(1, "rgba(255,220,160,0)"); x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
+    x.fillStyle = "rgba(255,255,255,.9)"; [0, Math.PI / 2].forEach(a => { x.save(); x.rotate(a); x.beginPath(); x.moveTo(-32, 0); x.lineTo(0, -1.6); x.lineTo(32, 0); x.lineTo(0, 1.6); x.fill(); x.restore(); }); }
+  if (kind === "ember" || kind === "snow") { const g = x.createRadialGradient(0, 0, 0, 0, 0, 30); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.25, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
+    if (kind === "snow") { x.strokeStyle = "rgba(255,255,255,.8)"; x.lineWidth = 2; for (let a = 0; a < 6; a++) { x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a * 1.047) * 18, Math.sin(a * 1.047) * 18); x.stroke(); } } }
+  if (kind === "leaf") { x.rotate(.6); x.fillStyle = "#fff"; x.beginPath(); x.moveTo(0, 26); [[8, 14], [16, 10], [10, 2], [18, -4], [9, -12], [12, -20], [0, -28]].forEach(([a, bb]) => x.quadraticCurveTo(a + 5, bb + 3, a, bb));
+    [[12, -20], [9, -12], [18, -4], [10, 2], [16, 10], [8, 14], [0, 26]].forEach(([a, bb]) => x.quadraticCurveTo(-a - 5, bb - 3, -a, bb)); x.fill(); x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, 26); x.lineTo(0, -26); x.stroke(); }
+  if (kind === "petal") { x.rotate(.4); const g = x.createRadialGradient(0, 8, 2, 0, 0, 26); g.addColorStop(0, "#fff"); g.addColorStop(1, "rgba(255,255,255,.75)"); x.fillStyle = g; x.beginPath(); x.moveTo(0, 22); x.bezierCurveTo(24, 8, 18, -22, 0, -16); x.bezierCurveTo(-18, -22, -24, 8, 0, 22); x.fill(); }
+  if (kind === "rays") { /* fait à part */ }
+  return CANV["s-" + kind] = c;
+}
+function bgCanvas(rgb) {
+  const k = "bg-" + rgb.join(); if (CANV[k]) return CANV[k];
+  const [c, x] = cnv(512, 640), g = x.createRadialGradient(256, 250, 10, 256, 300, 460); const [r, gg, b] = rgb;
+  g.addColorStop(0, `rgb(${r},${gg},${b})`); g.addColorStop(.45, `rgb(${r * .35 | 0},${gg * .35 | 0},${b * .35 | 0})`); g.addColorStop(1, "rgb(6,3,3)"); x.fillStyle = g; x.fillRect(0, 0, 512, 640);
+  // une arche de crypte à peine visible
+  x.strokeStyle = `rgba(${r * 2.5 | 0},${gg * 2.5 | 0},${b * 2.5 | 0},.10)`; x.lineWidth = 3; x.beginPath(); x.moveTo(60, 640); x.lineTo(60, 260); x.arc(256, 260, 196, Math.PI, 0); x.lineTo(452, 640); x.stroke();
+  x.lineWidth = 1.5; x.beginPath(); x.moveTo(76, 640); x.lineTo(76, 262); x.arc(256, 262, 180, Math.PI, 0); x.lineTo(436, 640); x.stroke();
+  return CANV[k] = c;
+}
+function raysCanvas(rgb) {
+  const [c, x] = cnv(1024, 1024); x.translate(512, 512); const [r, g, b] = rgb;
+  for (let k = 0; k < 36; k++) { x.rotate(Math.PI * 2 / 36); const gr = x.createLinearGradient(0, 0, 0, -512); gr.addColorStop(0, `rgba(${r},${g},${b},.7)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr;
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(-22 - (k % 3) * 10, -512); x.lineTo(22 + (k % 3) * 10, -512); x.fill(); }
+  return c;
+}
+
+/* ================= environnement et matières ================= */
+function makeEnv(renderer, cold) {
+  const pm = new T.PMREMGenerator(renderer), sc = new T.Scene();
+  const g = new T.SphereGeometry(10, 48, 24), col = [], pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 10; const t = Math.max(0, y);
+    cold ? col.push(.03 + .3 * t * t, .03 + .32 * t * t, .07 + .6 * t * t) : col.push(.06 + .6 * t * t, .02 + .2 * t * t, .02 + .15 * t * t); }
+  g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  sc.add(new T.Mesh(g, new T.MeshBasicMaterial({ side: T.BackSide, vertexColors: true })));
+  const panel = (w, h, x, y, z, r, gg, b) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ side: T.DoubleSide })); m.material.color.setRGB(r, gg, b); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); };
+  if (cold) { panel(4, 6, -7, 3, 4, 3.4, 4, 5.2); panel(3, 5, 7, 2, 3, 3.6, 3.8, 4.4); panel(1.2, 7, 4, 1, 7, 4, 4.4, 5); }
+  else { panel(4, 6, -7, 3, 4, 6, 2.6, 1.8); panel(3, 5, 7, 2, 3, 4.4, 1.6, 1.2); panel(1.2, 7, 4, 1, 7, 5, 3, 2.4); }
+  panel(8, 2, 0, 8, 0, 3, 2.4, 1.6); panel(2, 8, 0, 1, -8, 1.2, 1.5, 2.2); panel(10, 1, 0, -2, 7, 1.4, .8, .5);
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; panel(.5, .5, Math.cos(a) * 8, 4 + (k % 3), Math.sin(a) * 8, 7, 6, 5); } // petites sources : éclats nets sur le métal
+  const t = pm.fromScene(sc, .02).texture; pm.dispose(); return t;
+}
+function fireTex() { if (!CANV.fire) { const [c, x] = cnv(4, 256), g = x.createLinearGradient(0, 256, 0, 0); g.addColorStop(0, "#000"); g.addColorStop(.3, "#1a0000"); g.addColorStop(.6, "#6a0606"); g.addColorStop(.85, "#c41a10"); g.addColorStop(1, "#ff6a24"); x.fillStyle = g; x.fillRect(0, 0, 4, 256); CANV.fire = c; }
+  const t = tex(CANV.fire, true); t.wrapS = T.ClampToEdgeWrapping; return t; }
+function mats(kind, H) {
+  const std = (c, r, m = 1, extra = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m, envMapIntensity: 1.3 }, extra));
+  const phys = o => new T.MeshPhysicalMaterial(Object.assign({ envMapIntensity: 1.6 }, o));
+  const gemM = (c, e) => phys({ color: c, metalness: .05, roughness: .02, transmission: .4, clearcoat: 1, emissive: e, emissiveIntensity: 1, flatShading: true, reflectivity: 1 });
+  const M = {
+    iron: std(0x6a5a50, .32), ironDark: std(0x2e2824, .42), rust: std(0x2c0e06, .78, .15, { envMapIntensity: .7 }), deadLeaf: std(0x16100a, .75, .15, { envMapIntensity: .7 }),
+    gunmetal: std(0x8a94a6, .16), pewter: std(0xb0b2bc, .3), bone: std(0xd0c6aa, .5, .1),
+    bronzeDark: std(0x6e4628, .26), thorn: std(0x150f0d, .5, .45, { envMapIntensity: .8 }), darkLeaf: std(0x101a0c, .55, .3, { envMapIntensity: .7 }),
+    blackGold: std(0x22160a, .22), gold: std(0xf0c050, .16), goldDark: std(0x9a6c22, .28),
+    obsidian: phys({ color: 0x040406, metalness: .3, roughness: .12, clearcoat: .6, flatShading: true, envMapIntensity: .55 }),
+    blackIce: phys({ color: 0x1c2244, metalness: .1, roughness: .08, transmission: .25, ior: 1.31, clearcoat: .8, emissive: 0x1a0a44, emissiveIntensity: .8, envMapIntensity: .7, transparent: true, opacity: .88, flatShading: true }),
+    feather: std(0x0e0e14, .38, .55, { envMapIntensity: .6 }),
+    grape: phys({ color: 0x0a0310, metalness: .1, roughness: .22, clearcoat: .6, envMapIntensity: .6 }),
+    garnet: gemM(0x9a0a1c, 0x3a0006), amethyst: gemM(0x8a3ae0, 0x2a0870), ruby: gemM(0xe00014, 0x6a0004),
+    rose: phys({ color: 0x060102, metalness: 0, roughness: .6, clearcoat: .15, clearcoatRoughness: .5, side: T.DoubleSide, envMapIntensity: .6 }),
+    roseDeep: phys({ color: 0x1e0006, metalness: 0, roughness: .5, clearcoat: .2, side: T.DoubleSide, envMapIntensity: .7 }),
+    blood: phys({ color: 0xa00010, metalness: 0, roughness: .04, clearcoat: 1, emissive: 0x400004, emissiveIntensity: .7 }),
+    flame: std(0x9a1a10, .24, 1, { emissive: 0xffffff, emissiveMap: fireTex(), emissiveIntensity: 1.6 }), flameTip: std(0x7a1208, .2, 1, { emissive: 0xffffff, emissiveMap: fireTex(), emissiveIntensity: 1.2 }),
+    corona: std(0xffb040, .2, 1, { emissive: 0xff7020, emissiveIntensity: 2 })
+  };
+  M.basalt = std(0x050404, .9, .05, { flatShading: true, envMapIntensity: .12 }); M.lava = std(0x300000, .6, 0, { emissive: 0xff3010, emissiveIntensity: 1.8 });
+  M.horn = phys({ color: 0x0a0604, metalness: .1, roughness: .35, clearcoat: .7, clearcoatRoughness: .3, side: T.DoubleSide, envMapIntensity: .5 });
+  M.iceSolid = phys({ color: 0x080a1c, metalness: .5, roughness: .12, clearcoat: .4, emissive: 0x060118, emissiveIntensity: .5, envMapIntensity: .3, flatShading: true });
+  M.iceCore = new T.MeshBasicMaterial({ color: 0x6a40ff }); M.iceCore.color.setScalar(1).setRGB(.5, .3, 1.4);
+  M.steelDark = std(0x1a1c24, .22, 1, { envMapIntensity: 1 }); M.bronzeBlack = std(0x100a07, .36, 1, { envMapIntensity: .35 });
+  M.obsidianD = phys({ color: 0x030304, metalness: .3, roughness: .1, clearcoat: .8, envMapIntensity: .6, side: T.DoubleSide });
+  M.hornDark = phys({ color: 0x050302, metalness: .15, roughness: .32, clearcoat: .6, clearcoatRoughness: .3, side: T.DoubleSide, envMapIntensity: .45 });
+  M.ironBlack = std(0x0e0b0a, .38, 1, { envMapIntensity: .55 });
+  M.boneCold = std(0x3a3c44, .4, .25, { side: T.DoubleSide, envMapIntensity: .35 }); M.bone = std(0x5a5446, .45, .05, { envMapIntensity: .4 });
+  M.glassBlood = phys({ color: 0x9a0814, metalness: 0, roughness: .06, transmission: .45, clearcoat: 1, transparent: true, opacity: .8, emissive: 0x2a0004, emissiveIntensity: .8, side: T.DoubleSide, envMapIntensity: 1.1 });
+  return M;
+}
+
+/* ================= géométrie ================= */
+// profil lissé (Catmull-Rom centripète), UV recalculées : la ciselure suit la hauteur, l'intérieur reste lisse
+function vessel(pts, mat, H, seg = 128) {
+  const curve = new T.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], 0)), false, "centripetal");
+  const P = curve.getPoints(pts.length * 7).map(p => V2(Math.max(0, p.x), p.y));
+  let top = 0; P.forEach((p, i) => { if (p.y > P[top].y) top = i; });
+  const g = new T.LatheGeometry(P, seg), uv = g.attributes.uv, n = P.length;
+  for (let i = 0; i <= seg; i++) for (let j = 0; j < n; j++) uv.setY(i * n + j, j <= top ? Math.min(.992, P[j].y / H) : .997);
+  const mesh = new T.Mesh(g, mat);
+  const outer = P.slice(0, top + 1);
+  mesh.userData.rAt = y => { for (let k = outer.length - 1; k > 0; k--) { const a = outer[k - 1], b = outer[k]; if ((y - a.y) * (y - b.y) <= 0 && a.y !== b.y) return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y); } return outer[outer.length - 1].x; };
+  return mesh;
+}
+function lathe(points, mat, seg = 96) { return new T.Mesh(new T.LatheGeometry(points.map(p => V2(p[0], p[1])), seg), mat); }
+function ring(r, tube, y, mat, seg = 128, rad = 12) { const m = new T.Mesh(new T.TorusGeometry(r, tube, rad, seg), mat); m.rotation.x = Math.PI / 2; m.position.y = y; return m; }
+function beadRing(r, y, n, br, mat) { const g = new T.Group(), s = new T.SphereGeometry(br, 10, 8); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, m = new T.Mesh(s, mat); m.position.set(Math.sin(a) * r, y, Math.cos(a) * r); g.add(m); } return g; }
+function around(n, r, y, make, phase = 0) { const g = new T.Group(); for (let i = 0; i < n; i++) { const a = phase + i / n * Math.PI * 2, o = make(i, a); o.position.add(V3(Math.sin(a) * r, y, Math.cos(a) * r)); g.add(o); } return g; }
+// un tube dont l'épaisseur varie le long de la courbe (branches, ronces, flammes)
+function taper(pts, r0, r1, mat, seg = 80, rad = 12, wob = 0) {
+  const c = new T.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], p[2])), false, "centripetal"); const g = new T.TubeGeometry(c, seg, 1, rad, false), pos = g.attributes.position;
+  const fr = c.computeFrenetFrames(seg, false);
+  for (let i = 0; i <= seg; i++) { const t = i / seg, P = c.getPointAt(t), r = r0 + (r1 - r0) * t;
+    for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j, v = j / rad * Math.PI * 2, w = 1 + wob * Math.sin(t * 40 + j * 1.7) * Math.sin(t * 13);
+      const N = fr.normals[i], B = fr.binormals[i]; pos.setXYZ(k, P.x + r * w * (Math.cos(v) * N.x + Math.sin(v) * B.x), P.y + r * w * (Math.cos(v) * N.y + Math.sin(v) * B.y), P.z + r * w * (Math.cos(v) * N.z + Math.sin(v) * B.z)); } }
+  g.computeVertexNormals(); const m = new T.Mesh(g, mat); m.userData.curve = c; return m;
+}
+// pierre taillée en brillant
+function gemGeo(r) { return new T.LatheGeometry([V2(0, -r * .85), V2(r, -r * .05), V2(r, r * .05), V2(r * .62, r * .38), V2(0, r * .38)], 8); }
+function gem(r, mat) { return new T.Mesh(gemGeo(r), mat); }
+function bend(geo, k, axis = "x") { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = axis === "x" ? p.getX(i) : p.getY(i); p.setZ(i, p.getZ(i) + k * a * a); } geo.computeVertexNormals(); return geo; }
+function oakLeafGeo(curl = 2) {
+  const s = new T.Shape(), L = [[.05, .06], [.11, .07], [.07, .13], [.13, .17], [.08, .22], [.11, .28], [.04, .3], [0, .36]];
+  s.moveTo(0, 0); L.forEach(([x, y]) => s.quadraticCurveTo(x + .03, y - .02, x, y)); for (let i = L.length - 2; i >= 0; i--) { const [x, y] = L[i]; s.quadraticCurveTo(-x - .03, y + .02, -x, y); } s.quadraticCurveTo(-.03, .02, 0, 0);
+  const g = new T.ExtrudeGeometry(s, { depth: .008, bevelEnabled: true, bevelThickness: .006, bevelSize: .005, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -.004);
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) - curl * x * x + .9 * (y - .18) * (y - .18)); } g.computeVertexNormals(); return g;
+}
+function leafGeo(w = .09, h = .26, curl = 3) { const s = new T.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(w, h * .4, 0, h); s.quadraticCurveTo(-w, h * .4, 0, 0);
+  return bend(new T.ExtrudeGeometry(s, { depth: .006, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelSegments: 2, curveSegments: 10 }), -curl); }
+function flameGeo(h = .5, w = .14) {
+  const s = new T.Shape(); s.moveTo(0, 0); s.bezierCurveTo(w * 1.4, h * .2, w * .4, h * .55, w * .25, h * .75); s.bezierCurveTo(w * .5, h * .8, w * .2, h * .95, 0, h);
+  s.bezierCurveTo(-w * .4, h * .8, -w * .9, h * .6, -w * .5, h * .45); s.bezierCurveTo(-w * .7, h * .35, -w * 1.3, h * .15, 0, 0);
+  const g = bend(new T.ExtrudeGeometry(s, { depth: .02, bevelEnabled: true, bevelThickness: .025, bevelSize: .02, bevelSegments: 4, curveSegments: 14 }), -1.6);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, Math.min(1, Math.max(0, uv.getY(i) / h))); return g;
+}
+function onSurface(o, a, r, y, tiltX = 0, roll = 0) { o.position.set(Math.sin(a) * r, y, Math.cos(a) * r); o.rotation.set(0, a, 0); o.rotateX(tiltX); o.rotateZ(roll); return o; }
+// liquide lumineux à l'intérieur de la coupe
+function liquid(r, y, inner, outer, power) {
+  const [c, x] = cnv(256, 256), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, inner); g.addColorStop(.75, outer); g.addColorStop(1, "#000"); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 6; k++) { x.strokeStyle = "rgba(255,255,255,.07)"; x.lineWidth = 2; x.beginPath(); x.arc(128, 128, 20 + k * 17, 0, 7); x.stroke(); }
+  const m = new T.MeshBasicMaterial({ map: tex(c, true) }); m.color.setScalar(power);
+  const d = new T.Mesh(new T.CircleGeometry(r, 64), m); d.rotation.x = -Math.PI / 2; d.position.y = y; d.userData.liquid = true; return d;
+}
+function rimGlints(c, r, y, n) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .3; c.userData.glints.push([V3(Math.sin(a) * r, y, Math.cos(a) * r), 1]); } }
+
+function plinth(label, M, trim) {
+  const g = new T.Group();
+  const base = lathe([[0, 0], [1.46, 0], [1.5, .03], [1.5, .3], [1.44, .34], [1.3, .36], [1.2, .38], [1.17, .42], [1.17, .56], [1.12, .6], [0, .6]], M.marble, 8);
+  base.rotation.y = Math.PI / 8; g.add(base);
+  [[1.47, .32, .022], [1.19, .58, .02], [1.5, .015, .02]].forEach(([r, y, t]) => { const m = ring(r, t, y, trim, 8, 6); m.rotation.z = Math.PI / 8; g.add(m); });
+  // petites pattes d'or aux huit coins
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, f = new T.Mesh(new T.SphereGeometry(.07, 16, 10), trim); f.scale.set(1, .6, 1); f.position.set(Math.sin(a) * 1.46, .03, Math.cos(a) * 1.46); g.add(f); }
+  const [cv, x] = cnv(512, 112), gr = x.createLinearGradient(0, 0, 0, 112); gr.addColorStop(0, "#5a504c"); gr.addColorStop(.5, "#2a2422"); gr.addColorStop(1, "#0e0a0a"); x.fillStyle = gr; x.fillRect(0, 0, 512, 112);
+  x.strokeStyle = "#8a2020"; x.lineWidth = 5; x.strokeRect(8, 8, 496, 96); x.strokeRect(16, 16, 480, 80);
+  x.fillStyle = "#e04040"; x.font = '60px "Pirata One", Georgia, serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(PLATE || label, 256, 60);
+  const plate = new T.Mesh(new T.PlaneGeometry(.98, .2), new T.MeshStandardMaterial({ map: tex(cv, true), metalness: .6, roughness: .32, envMapIntensity: 1.3, emissive: 0x200000 }));
+  plate.position.set(0, .165, 1.5 * Math.cos(Math.PI / 8) + .004); g.add(plate);
+  return g;
+}
+
+/* ================= les quatre coupes des Ténèbres : des objets maudits sortis de la roche ================= */
+function shapeOf(pts) { const s = new T.Shape(); s.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => s.lineTo(p[0], p[1])); s.closePath(); return s; }
+function extr(pts, depth, bev = .012) { const g = new T.ExtrudeGeometry(shapeOf(pts), { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * .8, bevelSegments: 2, curveSegments: 6 }); g.translate(0, 0, -depth / 2); return g; }
+const Z = V3(0, 0, 1), UP = V3(0, 1, 0);
+function alignTo(o, dir, from = Z) { o.quaternion.setFromUnitVectors(from, dir.clone().normalize()); return o; }
+// le socle : un bloc de basalte fendu de lave, une plaque de fer posée devant
+function rockBase(label, M) {
+  const g = new T.Group(), geo = new T.IcosahedronGeometry(1.5, 3), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = fbm(x * 1.3 + 5, z * 1.3 + y * .7), f = 1 + (n - .3) * .4;
+    x *= f; z *= f; y = y * .3 * f + .38; if (y > .6) y = .6 + (y - .6) * .12; if (y < 0) y = 0; p.setXYZ(i, x, y, z); }
+  geo.computeVertexNormals(); g.add(new T.Mesh(geo, M.basalt));
+  for (let k = 0; k < 6; k++) { let a = k / 6 * Math.PI * 2 + rnd() * .5, r = .35 + rnd() * .2; const pts = [];
+    for (let s = 0; s < 7; s++) { pts.push([Math.sin(a) * r, .615, Math.cos(a) * r]); a += (rnd() - .5) * .5; r += .12 + rnd() * .06; if (r > 1.25) break; }
+    if (pts.length > 2) g.add(taper(pts, .016, .006, M.lava, 40, 5)); }
+  const [cv, x] = cnv(512, 112), gr = x.createLinearGradient(0, 0, 0, 112); gr.addColorStop(0, "#4a4240"); gr.addColorStop(.5, "#221c1a"); gr.addColorStop(1, "#0c0808"); x.fillStyle = gr; x.fillRect(0, 0, 512, 112);
+  x.strokeStyle = "#8a2020"; x.lineWidth = 5; x.strokeRect(8, 8, 496, 96); x.fillStyle = "#e04040"; x.font = '60px "Pirata One", Georgia, serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(PLATE || label, 256, 60);
+  const plate = new T.Mesh(new T.BoxGeometry(.98, .22, .03), [M.ironDark, M.ironDark, M.ironDark, M.ironDark, new T.MeshStandardMaterial({ map: tex(cv, true), metalness: .6, roughness: .35, emissive: 0x200000 }), M.ironDark]);
+  plate.position.set(0, .3, 1.36); plate.rotation.x = -.32; g.add(plate);
+  return g;
+}
+function ravenPerched(M) {
+  const g = new T.Group();
+  g.add(new T.Mesh(extr([[.52, .3], [.43, .355], [.37, .42], [.3, .43], [.24, .38], [.1, .31], [-.1, .27], [-.3, .17], [-.52, .07], [-.56, .02], [-.42, .03], [-.2, .0], [0, .02], [.1, .04], [.2, .07], [.3, .15], [.37, .25], [.46, .28]], .1, .02), M.feather));
+  [-1, 1].forEach(s => { const w = new T.Mesh(extr([[.2, .3], [0, .33], [-.22, .26], [-.42, .12], [-.24, .14], [-.05, .17], [.14, .2]], .025, .01), M.feather); w.position.z = s * .06; g.add(w); });
+  [.06, .14].forEach(x => { const l = new T.Mesh(new T.CylinderGeometry(.008, .008, .1, 5), M.ironDark); l.position.set(x, -.04, 0); g.add(l); });
+  [-1, 1].forEach(s => { const e = gem(.018, M.garnet); e.position.set(.36, .37, s * .052); e.rotation.x = s * Math.PI / 2; g.add(e); });
+  return g;
+}
+function grapes(M) { const cl = new T.Group(), sg = new T.SphereGeometry(.036, 16, 12);
+  [[0, 0], [.068, 0], [-.068, 0], [.034, -.058], [-.034, -.058], [0, -.116], [.034, .058], [-.034, .058]].forEach(([x, y]) => { const s = new T.Mesh(sg, M.grape); s.position.set(x, y, Math.abs(x) < .04 ? .03 : 0); cl.add(s); });
+  cl.add(taper([[0, .06, 0], [.02, .13, 0], [-.01, .18, 0]], .01, .006, M.thorn, 10, 5)); return cl; }
+
+/* Automne : la corne à boire */
+function autA() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const h = new T.Group(); h.position.x = .15; c.add(h);
+  const R0 = .03, R1 = .42, horn = taper([[-1.1, 1.2, 0], [-1.0, .75, .02], [-.7, .42, 0], [-.2, .38, 0], [.28, .62, 0], [.58, 1.08, 0], [.7, 1.6, 0], [.7, 2.0, 0]], R0, R1, M.horn, 140, 36);
+  h.add(horn); const cv = horn.userData.curve, at = t => cv.getPointAt(t), tg = t => cv.getTangentAt(t), rr = t => R0 + (R1 - R0) * t;
+  // anneaux de fer rouillé, sertis de grenats
+  [.22, .45, .7, .9, .995].forEach((t, i) => { const r = rr(t) + .012, b = new T.Mesh(new T.TorusGeometry(r, i === 4 ? .04 : .028, 10, 64), i % 2 ? M.rust : M.iron); alignTo(b, tg(t)); b.position.copy(at(t)); h.add(b);
+    if (i === 2 || i === 3) { const q = new T.Quaternion().setFromUnitVectors(Z, tg(t)); [-1, 0, 1].forEach(k => { const a = k * .9 + Math.PI / 2, d = V3(Math.cos(a), Math.sin(a), 0).applyQuaternion(q), e = gem(.045, M.garnet);
+      e.position.copy(at(t)).addScaledVector(d, r + .02); alignTo(e, d, UP); h.add(e); c.userData.glints.push([e.position.clone().add(h.position), .8]); }); } });
+  const tip = new T.Mesh(new T.ConeGeometry(.045, .22, 8), M.ironDark); tip.position.copy(at(0)).addScaledVector(tg(0), -.09); alignTo(tip, tg(0).negate(), UP); h.add(tip);
+  const ball = new T.Mesh(new T.SphereGeometry(.05, 16, 12), M.iron); ball.position.copy(at(0)); h.add(ball);
+  const L = liquid(rr(.97) * .95, 0, "#7a0a1a", "#1a0206", 1.6); L.rotation.set(0, 0, 0); alignTo(L, tg(.97)); L.position.copy(at(.97)); h.add(L);
+  // le bras de branches mortes qui porte la corne
+  const prop = (t, z, sx) => { const P = at(t), r = rr(t); h.add(taper([[P.x + sx, 0, z * 2.2], [P.x + sx * .5, P.y * .4, z * 1.6], [P.x + sx * .15, P.y - r - .25, z * .8], [P.x, P.y - r * .6, z * .35]], .075, .035, M.thorn, 60, 9, .3)); };
+  prop(.28, .18, -.25); prop(.62, .2, .25); prop(.62, -.2, .2);
+  const lg = oakLeafGeo();
+  [[-.5, .5, .3], [.75, .7, .35], [.85, .45, -.3], [-.35, .25, .4]].forEach(([x, y, z], k) => { const tw = taper([[x - .1, y - .15, z], [x, y, z], [x + .12, y + .15, z * 1.1]], .022, .006, M.thorn, 14, 6); h.add(tw);
+    const lf = new T.Mesh(lg, k % 2 ? M.rust : M.deadLeaf); lf.scale.setScalar(.8); lf.position.set(x + .12, y + .12, z * 1.1); lf.rotation.set(.3, k, 2.6 + k * .4); h.add(lf); });
+  // deux grappes noires pendues à l'embouchure
+  [-1, 1].forEach(s => { const P = at(.9), gp = grapes(M); gp.position.set(P.x + s * .05, P.y - .2, s * (rr(.9) + .06)); gp.scale.setScalar(1.15); h.add(gp); });
+  // les corbeaux : un sur la corne, un sur la pierre
+  const P5 = at(.47), rv = ravenPerched(M); rv.scale.setScalar(.75); rv.position.set(P5.x - .05, P5.y + rr(.47) + .06, 0); rv.rotation.y = Math.PI; rv.rotation.z = -.15; h.add(rv);
+  const rv2 = ravenPerched(M); rv2.scale.setScalar(.65); rv2.position.set(-.95, .07, .55); rv2.rotation.y = -.7; c.add(rv2);
+  c.userData.glints.push([at(.995).add(h.position).add(V3(.3, 0, 0)), 1.2]);
+  return { g, c };
+}
+
+function crystal(h, r, mat) { const g = new T.Group(); const body = new T.Mesh(new T.CylinderGeometry(r, r * 1.1, h, 5, 1), mat); body.position.y = h / 2; g.add(body);
+  const tip = new T.Mesh(new T.ConeGeometry(r, r * 2.8, 5), mat); tip.position.y = h + r * 1.4; g.add(tip); return g; }
+function rose(s = 1) {
+  const M = window.__M, g = new T.Group();
+  for (let k = 0; k < 20; k++) { const layer = k / 19, r = .03 + layer * .07, th0 = Math.PI * (.3 + layer * .34);
+    const geo = new T.SphereGeometry(r, 16, 10, 0, 2.3 - layer * .7, th0, Math.PI - th0 - .05), m = new T.Mesh(geo, k < 5 ? M.roseDeep : M.rose);
+    m.rotation.y = k * 2.39996; m.position.y = r * .55; m.scale.y = 1.1 - layer * .35; g.add(m); }
+  g.scale.setScalar(s); return g;
+}
+function thorny(c, pts, r0, r1, M, n, wob = .15) { const vm = taper(pts, r0, r1, M.thorn, Math.max(40, pts.length * 14), 8, wob); c.add(vm); const th = new T.ConeGeometry(.022, .12, 6);
+  for (let i = 1; i < n; i++) { const t = i / n, p = vm.userData.curve.getPointAt(t), tn = vm.userData.curve.getTangentAt(t), side = V3(Math.sin(i * 2.4), Math.cos(i * 1.7), Math.sin(i * 1.1)).cross(tn).normalize();
+    const m = new T.Mesh(th, M.thorn); m.position.copy(p).addScaledVector(side, r0 + (r1 - r0) * t); m.quaternion.setFromUnitVectors(UP, side.add(tn.multiplyScalar(-.3)).normalize()); c.add(m); } return vm; }
+function printA() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.72, R = .8;
+  const bowl = new T.Mesh(new T.SphereGeometry(R, 56, 32, 0, Math.PI * 2, Math.PI / 2 - .25, Math.PI / 2 + .25), M.glassBlood); bowl.position.y = Y0; c.add(bowl);
+  const top = Y0 + R * Math.sin(.25); c.add(liquid(R * .96, top - .04, "#e0141e", "#2a0004", 1.5));
+  // la cage de ronces : sept tiges qui montent du pied, épousent la coupe et s'ouvrent au-dessus
+  for (let k = 0; k < 10; k++) { const a0 = k / 10 * Math.PI * 2, pts = [];
+    for (let t = 0; t <= 1.0001; t += .08) { const th = Math.PI - t * (Math.PI / 2 + .55), a = a0 + t * 1.3, r = R + .04 + (t > .75 ? (t - .75) * 1.2 : 0);
+      pts.push([Math.sin(th) * Math.sin(a) * r, Y0 + Math.cos(th) * r + (t > .8 ? (t - .8) * .6 : 0), Math.sin(th) * Math.cos(a) * r]); }
+    thorny(c, pts, .065, .022, M, 20, .2); }
+  // trois tiges tressées en guise de pied, qui plongent dans la roche
+  for (let k = 0; k < 5; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .05) { const a = k * 1.2566 + t * Math.PI * 3, y = Y0 - R + .02 - t * (Y0 - R + .02), r = .13 + (t > .75 ? (t - .75) * 3.4 : 0); pts.push([Math.sin(a) * r, Math.max(.01, y), Math.cos(a) * r]); }
+    thorny(c, pts, .085, .07, M, 16, .15); }
+  const knot = gem(.13, M.ruby); knot.position.set(0, Y0 - R - .02, .09); knot.rotation.x = Math.PI / 2; c.add(knot); c.userData.glints.push([V3(0, Y0 - R, .2), 1.2]);
+  // roses noires écloses sur les épines
+  [[.3, 1.4], [2.1, 1.75], [3.6, 1.5], [5.0, 1.8], [1.2, 2.1], [4.2, 2.15]].forEach(([a, y], i) => { const rad = Math.sqrt(Math.max(.01, R * R - (y - Y0) * (y - Y0))) + .08 + (y > top ? (y - top) * .6 : 0), ro = rose(i % 2 ? 2.8 : 3.4);
+    ro.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad); ro.lookAt(Math.sin(a) * 9, y + 2, Math.cos(a) * 9); ro.rotateX(Math.PI / 2); c.add(ro); });
+  // gouttes de sang sur la roche
+  for (let i = 0; i < 7; i++) { const a = rnd() * Math.PI * 2, r = .25 + rnd() * .5, d = new T.Mesh(new T.SphereGeometry(.03 + rnd() * .04, 14, 8), M.blood); d.scale.y = .25; d.position.set(Math.sin(a) * r, .01, Math.cos(a) * r); c.add(d); }
+  rimGlints(c, R * Math.cos(.25), top, 4);
+  return { g, c };
+}
+
+function eteA() {
+  const M = mats("ete"), g = new T.Group(); g.add(rockBase("Été 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Yb = 1.0, basin = lathe([[0, 0], [.45, 0], [.9, .1], [1.12, .3], [1.16, .38], [1.1, .38], [.88, .22], [.4, .12], [0, .12]], M.obsidian, 64); basin.position.y = Yb; c.add(basin);
+  const rimG = ring(1.135, .022, Yb + .38, M.gold); c.add(rimG);
+  c.add(liquid(1.0, Yb + .3, "#ffb050", "#6a0800", 2.2));
+  const fs = flameGeo(.32, .09); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, f = new T.Mesh(fs, i % 2 ? M.flame : M.flameTip), r = .55 + (i % 3) * .14; f.position.set(Math.sin(a) * r, Yb + .28, Math.cos(a) * r); f.rotation.y = a + 1.4; f.scale.setScalar(.7 + (i % 3) * .2); c.add(f); }
+  // trois serres de fer qui sortent de la roche et agrippent la vasque
+  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + .5, P = rr => [Math.sin(a) * rr[0], rr[1], Math.cos(a) * rr[0]];
+    c.add(taper([[.75, 0], [.8, .35], [.9, .75], [1.2, 1.15], [1.3, 1.45], [1.12, 1.62]].map(P), .1, .03, M.ironDark, 80, 12, .05));
+    const tal = new T.Mesh(new T.ConeGeometry(.035, .2, 8), M.ironDark); tal.position.set(...P([1.02, 1.56])); alignTo(tal, V3(-Math.sin(a), -.6, -Math.cos(a)), UP); c.add(tal);
+    [.45, .95].forEach(y => { const kn = new T.Mesh(new T.TorusGeometry(.085, .02, 8, 24), M.gold); kn.position.set(...P([y < .5 ? .82 : 1.05, y])); kn.rotation.x = Math.PI / 2; c.add(kn); });
+    const e = gem(.055, M.garnet); e.position.set(...P([1.24, 1.15])); alignTo(e, V3(Math.sin(a), .2, Math.cos(a)), UP); c.add(e); }
+  c.add(taper([[0, 0, 0], [.05, .4, 0], [-.04, .7, 0], [0, Yb + .02, 0]], .16, .1, M.blackGold, 40, 14, .2));
+  // le soleil noir qui flotte au-dessus, cerné d'un anneau de feu (toujours face à celui qui regarde)
+  const sun = new T.Group(); sun.position.y = 2.45; c.add(sun); sun.userData.eclipse = true;
+  sun.add(new T.Mesh(new T.SphereGeometry(.36, 48, 32), M.obsidian));
+  const [cv, x] = cnv(256, 256), gr = x.createRadialGradient(128, 128, 40, 128, 128, 128);
+  gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.34, "rgba(255,240,200,1)"); gr.addColorStop(.42, "rgba(255,140,40,.9)"); gr.addColorStop(.6, "rgba(200,40,10,.35)"); gr.addColorStop(1, "rgba(80,0,0,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, L = 70 + (k % 3) * 22 + rnd() * 20; x.strokeStyle = `rgba(255,${90 + (k % 4) * 30},30,.35)`; x.lineWidth = 2 + (k % 2) * 2; x.beginPath(); x.moveTo(128 + Math.cos(a) * 46, 128 + Math.sin(a) * 46); x.lineTo(128 + Math.cos(a) * L * 1.2, 128 + Math.sin(a) * L * 1.2); x.stroke(); }
+  const cm = new T.SpriteMaterial({ map: tex(cv, true), blending: T.AdditiveBlending, depthWrite: false, transparent: true }); cm.color.setScalar(1.6);
+  const corona = new T.Sprite(cm); corona.scale.setScalar(1.95); sun.add(corona);
+  c.userData.glints.push([V3(.25, 2.72, .1), 1.4]);
+  return { g, c };
+}
+/* ---------- Automne B : les cornes jumelles ---------- */
+function stump(c, M, r0 = .34, h = .45) {
+  c.add(taper([[0, 0, 0], [.02, h * .5, 0], [0, h, 0]], r0, r0 * .72, M.thorn, 20, 18, .25));
+  const top = new T.Mesh(new T.CylinderGeometry(r0 * .72, r0 * .72, .02, 18), M.deadLeaf); top.position.y = h; c.add(top);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .3; c.add(taper([[Math.sin(a) * r0 * .8, .15, Math.cos(a) * r0 * .8], [Math.sin(a) * (r0 + .25), .04, Math.cos(a) * (r0 + .25)], [Math.sin(a + .2) * (r0 + .55), .01, Math.cos(a + .2) * (r0 + .55)]], .08, .015, M.thorn, 30, 8, .3)); }
+}
+function hornOn(h, M, pts, R0, R1, bands) {
+  const horn = taper(pts, R0, R1, M.horn, 140, 36); h.add(horn); const cv = horn.userData.curve, at = t => cv.getPointAt(t), tg = t => cv.getTangentAt(t), rr = t => R0 + (R1 - R0) * t;
+  bands.forEach((t, i) => { const b = new T.Mesh(new T.TorusGeometry(rr(t) + .012, t > .98 ? .04 : .028, 10, 64), i % 2 ? M.rust : M.iron); alignTo(b, tg(t)); b.position.copy(at(t)); h.add(b); });
+  const L = liquid(rr(.97) * .95, 0, "#7a0a1a", "#1a0206", 1.6); L.rotation.set(0, 0, 0); alignTo(L, tg(.97)); L.position.copy(at(.97)); h.add(L);
+  return { at, tg, rr };
+}
+function autB() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  stump(c, M);
+  [-1, 1].forEach(s => { const H = hornOn(c, M, [[-s * .25, .48, 0], [s * .2, .58, 0], [s * .62, .95, 0], [s * .86, 1.5, 0], [s * .84, 2.0, 0], [s * .74, 2.3, 0]], .05, .38, [.3, .55, .8, .995]);
+    const P = H.at(.995), rv = ravenPerched(M); rv.scale.setScalar(.55); rv.position.set(P.x + s * .18, P.y + .02, 0); if (s < 0) rv.rotation.y = Math.PI; c.add(rv);
+    const gp = grapes(M); const Q = H.at(.82); gp.position.set(Q.x + s * .05, Q.y - .25, H.rr(.82) + .04); c.add(gp);
+    c.userData.glints.push([H.at(.995).add(V3(0, .05, .3)), 1.1]); });
+  const knot = new T.Mesh(new T.TorusGeometry(.13, .05, 10, 32), M.iron); knot.position.set(0, .52, 0); c.add(knot);
+  const gm = gem(.08, M.garnet); gm.rotation.x = Math.PI / 2; gm.position.set(0, .52, .16); c.add(gm); c.userData.glints.push([V3(0, .55, .25), 1.2]);
+  const lg = oakLeafGeo(); for (let k = 0; k < 7; k++) { const lf = new T.Mesh(lg, k % 2 ? M.rust : M.deadLeaf), a = rnd() * 6.28, r = .5 + rnd() * .5; lf.position.set(Math.sin(a) * r, .02, Math.cos(a) * r); lf.rotation.set(-1.4, a, 0); c.add(lf); }
+  return { g, c };
+}
+/* ---------- Automne C : le rhyton à tête de corbeau ---------- */
+function ravenHead(M) {
+  const g = new T.Group(); const hd = new T.Mesh(new T.SphereGeometry(.2, 28, 20), M.feather); hd.scale.set(.95, .9, 1.15); g.add(hd);
+  const bk = new T.Mesh(new T.ConeGeometry(.075, .36, 12), M.ironDark); bk.rotation.x = Math.PI / 2 + .25; bk.position.set(0, -.04, .34); bk.scale.x = .8; g.add(bk);
+  [-1, 1].forEach(s => { const e = gem(.04, M.garnet); e.position.set(s * .13, .05, .12); e.lookAt(s * 5, .5, 2); e.rotateX(Math.PI / 2); g.add(e); });
+  for (let k = 0; k < 5; k++) { const f = new T.Mesh(new T.ConeGeometry(.04, .2, 5), M.feather); f.position.set((k - 2) * .06, .1, -.18); f.rotation.x = -2.2; g.add(f); }
+  return g;
+}
+function autC() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const H = hornOn(c, M, [[0, .55, .55], [0, .5, .2], [0, .72, -.15], [0, 1.2, -.25], [0, 1.7, -.12], [0, 2.15, .02]], .12, .45, [.12, .4, .68, .995]);
+  const hd = ravenHead(M); hd.scale.setScalar(1.5); hd.position.copy(H.at(0)).add(V3(0, .05, .12)); hd.rotation.x = .25; c.add(hd);
+  c.userData.glints.push([H.at(0).add(V3(.2, .12, .3)), 1]);
+  // trois pattes de fer griffues
+  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + Math.PI / 3, P = H.at(.42);
+    c.add(taper([[Math.sin(a) * .95, 0, Math.cos(a) * .95 - .1], [Math.sin(a) * .7, .5, Math.cos(a) * .7 - .15], [Math.sin(a) * .42, P.y - .1, Math.cos(a) * .42 + P.z]], .06, .035, M.ironDark, 40, 10));
+    for (let q = -1; q <= 1; q++) { const cl = new T.Mesh(new T.ConeGeometry(.025, .16, 6), M.iron); cl.position.set(Math.sin(a + q * .12) * 1.02, .03, Math.cos(a + q * .12) * 1.02 - .1); alignTo(cl, V3(Math.sin(a + q * .12), -.3, Math.cos(a + q * .12)), UP); c.add(cl); } }
+  [-1, 1].forEach(s => { const w = new T.Mesh(extr([[0, 0], [-.15, .25], [-.42, .45], [-.75, .5], [-.62, .38], [-.7, .3], [-.5, .2], [-.55, .1], [-.3, .02]], .04, .015), M.feather); w.position.set(s * .32, .62, .1); w.rotation.y = s > 0 ? Math.PI : 0; w.rotation.z = s * -.1; w.scale.setScalar(1.2); c.add(w); });
+  const P = H.at(.995); c.userData.glints.push([P.clone().add(V3(.3, .05, .1)), 1.2]);
+  return { g, c };
+}
+
+/* ---------- Hiver A : le cœur de glace noire ---------- */
+function iceShard(h, r, mat) { const g = crystal(h, r, mat); return g; }
+function hivA() {
+  const M = mats("hiver"), g = new T.Group(); g.add(rockBase("Hiver 2026-27", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const prof = [[0, 0], [.95, 0], [1.0, .12], [.7, .25], [.38, .4], [.3, .7], [.42, .9], [.3, 1.05], [.4, 1.2], [.9, 1.45], [1.15, 1.85], [1.2, 2.2], [1.08, 2.22], [1.0, 1.9], [.8, 1.55], [0, 1.4]];
+  const body = lathe(prof, M.iceSolid, 9); c.add(body);
+  const core = lathe([[0, .2], [.18, .3], [.16, .9], [.22, 1.2], [0, 1.3]], M.iceCore, 9); c.add(core);
+  c.add(liquid(1.02, 2.08, "#a090ff", "#140830", 1.8));
+  // grands éclats qui jaillissent de la panse et de la lèvre
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .2, big = i % 3 === 0, cr = crystal(big ? .9 : .5, big ? .13 : .08, i % 2 ? M.obsidian : M.blackIce);
+    cr.position.set(Math.sin(a) * 1.05, big ? 1.7 : 2.1, Math.cos(a) * 1.05); cr.rotation.set(Math.cos(a) * (big ? 1.0 : .5), 0, -Math.sin(a) * (big ? 1.0 : .5)); c.add(cr);
+    c.userData.glints.push([V3(Math.sin(a) * (big ? 1.7 : 1.35), big ? 2.3 : 2.62, Math.cos(a) * (big ? 1.7 : 1.35)), .8]); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, L = .1 + .3 * ((i * 5) % 7) / 6, m = new T.Mesh(new T.ConeGeometry(.03, L, 5), M.blackIce); m.rotation.x = Math.PI; m.position.set(Math.sin(a) * 1.16, 2.18 - L / 2, Math.cos(a) * 1.16); c.add(m); }
+  for (let i = 0; i < 22; i++) { const a = rnd() * 6.28, r = .9 + rnd() * .35, cr = crystal(.12 + rnd() * .35, .04 + rnd() * .03, rnd() < .5 ? M.obsidian : M.blackIce); cr.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); cr.rotation.set((rnd() - .5) * .8, 0, (rnd() - .5) * .8); c.add(cr); }
+  return { g, c };
+}
+/* ---------- Hiver B : le calice du gel éternel (gothique) ---------- */
+function hivB() {
+  const M = mats("hiver"), g = new T.Group(); g.add(rockBase("Hiver 2026-27", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const body = vessel([[0, 0], [.9, 0], [.92, .08], [.7, .16], [.4, .26], [.24, .45], [.2, .7], [.36, .8], [.2, .9], [.22, 1.1], [.5, 1.25], [.9, 1.5], [1.02, 1.9], [1.06, 2.2], [.98, 2.2], [.94, 1.9], [.82, 1.55], [.45, 1.32], [0, 1.28]], M.steelDark, 2.2);
+  c.add(body); const rAt = body.userData.rAt;
+  c.add(ring(1.03, .035, 2.2, M.gunmetal)); c.add(ring(.37, .05, .8, M.gunmetal));
+  // couronne de pinacles gothiques autour du nœud
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, p = new T.Group();
+    const sh = new T.Mesh(new T.BoxGeometry(.07, .3, .07), M.steelDark); sh.position.y = .15; p.add(sh);
+    const sp = new T.Mesh(new T.ConeGeometry(.06, .3, 4), M.gunmetal); sp.position.y = .45; sp.rotation.y = Math.PI / 4; p.add(sp);
+    const e = gem(.03, M.amethyst); e.position.set(0, .2, .04); e.rotation.x = Math.PI / 2; p.add(e);
+    p.position.set(Math.sin(a) * .42, .7, Math.cos(a) * .42); p.rotation.y = a; c.add(p); }
+  // arcs en ogive sur la panse
+  const arch = (() => { const s = new T.Shape(); s.moveTo(-.12, 0); s.lineTo(-.12, .22); s.quadraticCurveTo(-.12, .4, 0, .48); s.quadraticCurveTo(.12, .4, .12, .22); s.lineTo(.12, 0); s.lineTo(.09, 0); s.lineTo(.09, .22); s.quadraticCurveTo(.09, .36, 0, .42); s.quadraticCurveTo(-.09, .36, -.09, .22); s.lineTo(-.09, 0); s.closePath();
+    return new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelThickness: .01, bevelSize: .008, bevelSegments: 2 }); })();
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, m = new T.Mesh(arch, M.gunmetal); onSurface(m, a, rAt(1.75) + .01, 1.55, -.12); c.add(m);
+    const e = gem(.035, M.amethyst); onSurface(e, a, rAt(1.62) + .03, 1.62, Math.PI / 2); c.add(e); }
+  // le gel qui ronge un côté : grappe d'éclats montant du socle le long de la coupe
+  for (let i = 0; i < 26; i++) { const t = rnd(), a = -.6 + rnd() * 1.4, y = t * 2.0, r = (y < 1.3 ? .5 + (1 - t) * .5 : rAt(Math.min(2.1, y))) + .05, cr = crystal(.15 + rnd() * .35 * (1 - t * .5), .04 + rnd() * .04, rnd() < .4 ? M.obsidian : M.blackIce);
+    cr.position.set(Math.sin(a) * r, y, Math.cos(a) * r); cr.rotation.set(Math.cos(a) * (.6 + rnd() * .6), rnd(), -Math.sin(a) * (.6 + rnd() * .6)); c.add(cr); }
+  for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, L = .08 + .25 * ((i * 5) % 7) / 6, m = new T.Mesh(new T.ConeGeometry(.022, L, 5), M.blackIce); m.rotation.x = Math.PI; m.position.set(Math.sin(a) * 1.06, 2.17 - L / 2, Math.cos(a) * 1.06); c.add(m); }
+  c.add(liquid(.95, 2.1, "#8a7aff", "#0a0420", 1.6)); rimGlints(c, 1.05, 2.22, 5);
+  return { g, c };
+}
+/* ---------- Hiver C : la coupe du blizzard ---------- */
+function hivC() {
+  const M = mats("hiver"), g = new T.Group(); g.add(rockBase("Hiver 2026-27", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const body = vessel([[0, 0], [.75, 0], [.78, .07], [.5, .14], [.26, .26], [.16, .5], [.14, 1.0], [.24, 1.08], [.14, 1.16], [.2, 1.3], [.6, 1.5], [.82, 1.85], [.86, 2.3], [.8, 2.3], [.76, 1.86], [.56, 1.56], [0, 1.4]], M.steelDark, 2.3);
+  c.add(body); c.add(ring(.85, .03, 2.29, M.gunmetal)); c.add(ring(.24, .03, 1.08, M.gunmetal));
+  c.add(around(8, .25, 1.08, () => gem(.04, M.amethyst)));
+  // le tourbillon : une spirale d'éclats qui monte en grandissant autour de la coupe
+  for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 34; i++) { const t = i / 33, a = arm * Math.PI + t * Math.PI * 3.2, r = .55 + t * .75, y = .05 + t * 2.6, cr = crystal(.12 + t * .45, .03 + t * .05, (i + arm) % 3 ? M.blackIce : M.obsidian);
+    cr.position.set(Math.sin(a) * r, y, Math.cos(a) * r); const tan = V3(Math.cos(a), .35, -Math.sin(a)); alignTo(cr, tan, UP); c.add(cr);
+    if (i % 6 === 5) c.userData.glints.push([V3(Math.sin(a) * r, y + .2, Math.cos(a) * r), .7]); }
+  c.add(liquid(.8, 2.2, "#8a7aff", "#0a0420", 1.6)); rimGlints(c, .85, 2.3, 4);
+  return { g, c };
+}
+
+/* ---------- Printemps B : le calice étranglé ---------- */
+function printB() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const body = vessel([[0, 0], [.95, 0], [.98, .1], [.75, .2], [.42, .3], [.3, .55], [.34, .75], [.45, .85], [.32, .95], [.36, 1.1], [.75, 1.25], [1.12, 1.55], [1.22, 1.95], [1.2, 2.2], [1.12, 2.2], [1.1, 1.95], [1.0, 1.6], [.65, 1.36], [0, 1.32]], M.bronzeBlack, 2.2);
+  c.add(body); const rAt = body.userData.rAt; c.add(ring(1.17, .04, 2.2, M.thorn)); c.add(ring(.46, .05, .85, M.ironDark));
+  // les ronces épaisses qui étranglent tout le calice
+  for (let k = 0; k < 4; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .025) { const y = .05 + t * 2.15, a = k * Math.PI / 2 + t * Math.PI * 3.2 * (k % 2 ? 1 : -1); pts.push([Math.sin(a) * (rAt(y) + .06), y, Math.cos(a) * (rAt(y) + .06)]); } thorny(c, pts, .07, .045, M, 30, .15); }
+  const lgeo = leafGeo(.09, .24, 5);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .3, y = i % 2 ? 1.95 : 1.5, rad = rAt(y) + .08, ro = rose(i % 3 ? 2.6 : 3.2); ro.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad); ro.lookAt(Math.sin(a) * 9, y + 1.5, Math.cos(a) * 9); ro.rotateX(Math.PI / 2); c.add(ro);
+    [-1, 1].forEach(q => { const lf = new T.Mesh(lgeo, M.darkLeaf); onSurface(lf, a + q * .2, rAt(y - .12) + .05, y - .14, -.5, q * 1.2); c.add(lf); }); }
+  // le sang déborde de la lèvre
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + .1, len = .1 + ((i * 7) % 5) * .07, d = new T.Mesh(new T.CylinderGeometry(.035, .03, len, 10), M.blood); onSurface(d, a, rAt(2.15 - len / 2) + .02, 2.15 - len / 2); c.add(d);
+    const dr = new T.Mesh(new T.SphereGeometry(.045, 12, 10), M.blood); dr.scale.y = 1.3; onSurface(dr, a, rAt(2.15 - len) + .025, 2.15 - len); c.add(dr); }
+  const rb = gem(.14, M.ruby); onSurface(rb, 0, rAt(1.25) + .03, 1.25, Math.PI / 2 - .4); c.add(rb); c.userData.glints.push([V3(0, 1.28, rAt(1.25) + .15), 1.3]);
+  c.add(liquid(1.08, 2.12, "#d0121e", "#2a0004", 1.5)); rimGlints(c, 1.18, 2.2, 5);
+  return { g, c };
+}
+/* ---------- Printemps C : la rose noire géante ---------- */
+function printC() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.55, fl = new T.Group(); fl.position.y = Y0; c.add(fl);
+  // pétales : des couronnes de coquilles qui s'ouvrent de plus en plus vers l'extérieur
+  [[5, .5, .62, .2, M.roseDeep], [7, .72, .75, .55, M.roseDeep], [8, .95, .85, .95, M.rose], [9, 1.12, .75, 1.3, M.rose]].forEach(([n, r, h, open, mat], ring) => {
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + ring * .4, geo = new T.SphereGeometry(r, 24, 16, -.55, 1.1, .25, 1.35), p = new T.Mesh(geo, mat);
+      p.scale.set(1, h / r * 1.1, .6); p.position.set(0, -.1, 0); p.rotation.set(0, a, 0); p.rotateX(-open * .45); fl.add(p); } });
+  const bowl = new T.Mesh(new T.SphereGeometry(.5, 32, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.roseDeep); bowl.position.y = .05; fl.add(bowl);
+  fl.add(liquid(.48, .05, "#d0121e", "#2a0004", 1.5));
+  // la tige épineuse et ses feuilles
+  thorny(c, [[0, .02, 0], [.08, .4, .05], [-.05, .8, 0], [0, Y0 - .5, 0]], .14, .1, M, 16, .1);
+  const lgeo = leafGeo(.16, .42, 4); [[.55, 1, .4], [.95, -1, 2.4]].forEach(([y, s, a]) => { const lf = new T.Mesh(lgeo, M.darkLeaf); lf.position.set(Math.sin(a) * .08, y, Math.cos(a) * .08); lf.rotation.set(0, a, s * -1.1); lf.scale.setScalar(1.3); c.add(lf); });
+  for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; c.add(taper([[Math.sin(a) * .1, .06, Math.cos(a) * .1], [Math.sin(a) * .45, .03, Math.cos(a) * .45], [Math.sin(a + .3) * .75, .01, Math.cos(a + .3) * .75]], .07, .015, M.thorn, 20, 8, .2)); }
+  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, r = .4 + rnd() * .7, d = new T.Mesh(new T.SphereGeometry(.03 + rnd() * .05, 12, 8), M.blood); d.scale.y = .25; d.position.set(Math.sin(a) * r, .01, Math.cos(a) * r); c.add(d); }
+  c.userData.glints.push([V3(.3, Y0 + .3, .5), 1]);
+  return { g, c };
+}
+
+/* ---------- Été B : le soleil noir ---------- */
+function coronaSprite(scale, power = 1.6) {
+  const [cv, x] = cnv(256, 256), gr = x.createRadialGradient(128, 128, 40, 128, 128, 128);
+  gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.34, "rgba(255,240,200,1)"); gr.addColorStop(.42, "rgba(255,140,40,.9)"); gr.addColorStop(.6, "rgba(200,40,10,.35)"); gr.addColorStop(1, "rgba(80,0,0,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, L = 70 + (k % 3) * 22 + rnd() * 20; x.strokeStyle = `rgba(255,${90 + (k % 4) * 30},30,.35)`; x.lineWidth = 2 + (k % 2) * 2; x.beginPath(); x.moveTo(128 + Math.cos(a) * 46, 128 + Math.sin(a) * 46); x.lineTo(128 + Math.cos(a) * L * 1.2, 128 + Math.sin(a) * L * 1.2); x.stroke(); }
+  const cm = new T.SpriteMaterial({ map: tex(cv, true), blending: T.AdditiveBlending, depthWrite: false, transparent: true }); cm.color.setScalar(power);
+  const s = new T.Sprite(cm); s.scale.setScalar(scale); return s;
+}
+function eteB() {
+  const M = mats("ete"), g = new T.Group(); g.add(rockBase("Été 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.75, R = .62;
+  const sph = new T.Mesh(new T.SphereGeometry(R, 64, 40, 0, Math.PI * 2, .7, Math.PI - .7), M.obsidianD); sph.position.y = Y0; c.add(sph);
+  const rimY = Y0 + R * Math.cos(.7), rimR = R * Math.sin(.7);
+  c.add(ring(rimR, .035, rimY, M.gold)); c.add(liquid(rimR * .95, rimY - .03, "#ffb050", "#6a0800", 2.2));
+  const fl = flameGeo(.45, .13); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, f = new T.Mesh(fl, i % 2 ? M.flame : M.flameTip); f.position.set(Math.sin(a) * rimR, rimY, Math.cos(a) * rimR); f.rotation.y = a; f.rotateX(-.35); c.add(f); }
+  const co = coronaSprite(2.6, 1.3); co.position.y = Y0; c.add(co);
+  // colonne torse d'or noir sur trois serres
+  c.add(taper([[0, .02, 0], [.04, .5, 0], [-.03, .9, 0], [0, Y0 - R + .05, 0]], .2, .12, M.blackGold, 40, 16, .25));
+  [.55, .95].forEach(y => c.add(ring(.16, .03, y, M.gold)));
+  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + .5; c.add(taper([[Math.sin(a) * .12, .35, Math.cos(a) * .12], [Math.sin(a) * .45, .2, Math.cos(a) * .45], [Math.sin(a) * .7, .02, Math.cos(a) * .7]], .07, .02, M.ironDark, 30, 10));
+    const tal = new T.Mesh(new T.ConeGeometry(.03, .16, 6), M.gold); tal.position.set(Math.sin(a) * .76, .02, Math.cos(a) * .76); alignTo(tal, V3(Math.sin(a), -.2, Math.cos(a)), UP); c.add(tal); }
+  c.add(around(8, R * .98, Y0 - .1, (i, a) => { const e = gem(.05, M.garnet); e.lookAt(Math.sin(a) * 9, Y0, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  c.userData.glints.push([V3(.4, Y0 + .6, .5), 1.4]);
+  return { g, c };
+}
+/* ---------- Été C : la couronne d'éclipse ---------- */
+function eteC() {
+  const M = mats("ete"), g = new T.Group(); g.add(rockBase("Été 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const body = vessel([[0, 0], [.95, 0], [.98, .1], [.7, .18], [.4, .3], [.3, .55], [.42, .66], [.3, .78], [.32, .95], [.7, 1.1], [1.0, 1.35], [1.1, 1.7], [1.08, 1.95], [1.0, 1.95], [1.0, 1.7], [.9, 1.4], [.6, 1.2], [0, 1.15]], M.blackGold, 1.95);
+  c.add(body); const rAt = body.userData.rAt; c.userData.rAt = rAt; window.__ME = M; c.add(ring(1.05, .035, 1.95, M.gold)); c.add(ring(.43, .045, .66, M.gold));
+  c.add(liquid(.98, 1.85, "#ffb050", "#6a0800", 2.2));
+  // le grand anneau de l'éclipse, dressé au-dessus de la coupe, hérissé de flammes noires
+  const halo = new T.Group(); halo.position.y = 2.35; c.add(halo);
+  halo.add(new T.Mesh(new T.TorusGeometry(.95, .07, 16, 96), M.blackGold)); halo.add(new T.Mesh(new T.TorusGeometry(.86, .03, 10, 96), M.corona));
+  const ray = flameGeo(.42, .1); for (let k = 0; k < 24; k++) { const b = k / 24 * Math.PI * 2, m = new T.Mesh(ray, k % 2 ? M.flameTip : M.blackGold); m.position.set(Math.cos(b) * 1.0, Math.sin(b) * 1.0, 0); m.rotation.z = b - Math.PI / 2; m.scale.setScalar(k % 2 ? .7 : 1.05); halo.add(m); }
+  const moon = new T.Mesh(new T.CylinderGeometry(.62, .62, .08, 64), M.obsidianD); moon.rotation.x = Math.PI / 2; moon.position.set(.16, .06, 0); halo.add(moon);
+  const back = coronaSprite(2.4, 1.0); halo.add(back);
+  [-1, 1].forEach(s => { c.add(taper([[s * 1.05, 1.7, 0], [s * 1.25, 1.9, 0], [s * 1.12, 2.15, 0], [s * .98, 2.2, 0]], .06, .04, M.blackGold, 40, 10)); const e = gem(.07, M.garnet); e.position.set(s * 1.25, 1.9, .05); e.rotation.x = Math.PI / 2; c.add(e); });
+  c.userData.glints.push([V3(0, 3.35, .1), 1.3]);
+  return { g, c };
+}
+/* ================= tour 4 ================= */
+function ravenSpread(M) {
+  const R = [[0, .26], [.05, .24], [.07, .17], [.16, .2], [.32, .27], [.48, .29], [.62, .24], [.54, .19], [.5, .21], [.48, .13], [.42, .16], [.39, .08], [.32, .11], [.27, .03], [.2, .06], [.12, -.04], [.09, -.2], [.13, -.31], [.05, -.27], [0, -.32]];
+  const pts = R.concat(R.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+  const g = new T.Group(); g.add(new T.Mesh(extr(pts, .05, .016), M.feather));
+  const beak = new T.Mesh(new T.ConeGeometry(.025, .09, 6), M.ironDark); beak.rotation.x = Math.PI / 2; beak.position.set(0, .19, .07); g.add(beak);
+  [-1, 1].forEach(s => { const e = gem(.016, M.garnet); e.rotation.x = Math.PI / 2; e.position.set(s * .035, .225, .04); g.add(e); });
+  return g;
+}
+// un corbeau en volume (pour coiffer un couvercle ou se poser sur une lèvre), tourné vers +z
+function raven3D(M) {
+  const g = new T.Group(); const bd = new T.Mesh(new T.SphereGeometry(.25, 28, 20), M.feather); bd.scale.set(.72, .72, 1.25); g.add(bd);
+  const hd = ravenHead(M); hd.scale.setScalar(.75); hd.position.set(0, .2, .27); g.add(hd);
+  const tail = new T.Mesh(extr([[-.1, 0], [.1, 0], [.16, -.42], [0, -.36], [-.16, -.42]], .03, .01), M.feather); tail.rotation.x = -Math.PI / 2 + .35; tail.position.set(0, .02, -.25); g.add(tail);
+  [-1, 1].forEach(s => { const w = new T.Mesh(extr([[0, .05], [.02, .12], [-.12, .1], [-.42, .02], [-.6, -.08], [-.4, -.06], [-.2, -.08], [0, -.06]], .03, .012), M.feather); w.rotation.y = Math.PI / 2; w.position.set(s * .17, .05, .15); w.rotation.z = s * .15; g.add(w); });
+  [-1, 1].forEach(s => { const l = new T.Mesh(new T.CylinderGeometry(.012, .012, .16, 5), M.ironDark); l.position.set(s * .07, -.22, .04); g.add(l);
+    for (let q = -1; q <= 1; q++) { const t = new T.Mesh(new T.ConeGeometry(.012, .09, 5), M.ironDark); t.rotation.x = Math.PI / 2; t.rotation.y = q * .4; t.position.set(s * .07 + q * .025, -.3, .08); g.add(t); } });
+  return g;
+}
+// corne d'abondance noire, utilisée en anse : elle crache raisins noirs et feuilles mortes
+function hornHandle(c, M, pts, R0, R1, spill = true) {
+  const horn = taper(pts, R0, R1, M.hornDark, 120, 32); c.add(horn); const cv = horn.userData.curve, at = t => cv.getPointAt(t), tg = t => cv.getTangentAt(t), rr = t => R0 + (R1 - R0) * t;
+  [.18, .5, .8, .995].forEach((t, i) => { const b = new T.Mesh(new T.TorusGeometry(rr(t) + .01, t > .98 ? .03 : .022, 8, 48), i % 2 ? M.rust : M.ironBlack); alignTo(b, tg(t)); b.position.copy(at(t)); c.add(b); });
+  const cap = new T.Mesh(new T.SphereGeometry(R0 * 1.6, 12, 10), M.ironBlack); cap.position.copy(at(0)); c.add(cap);
+  if (spill) { const P = at(.99), d = tg(.99);
+    for (let k = 0; k < 3; k++) { const gp = grapes(M); gp.position.copy(P).addScaledVector(d, .02).add(V3((k - 1) * .12, -.05 - (k % 2) * .08, (k - 1) * .06)); gp.scale.setScalar(.9 + (k % 2) * .3); c.add(gp); }
+    const lg = oakLeafGeo(); for (let k = 0; k < 3; k++) { const lf = new T.Mesh(lg, k % 2 ? M.rust : M.deadLeaf); lf.position.copy(P).add(V3((k - 1) * .16, .02, .1 - k * .08)); lf.rotation.set(-.6, k * 2, 1.2 - k); lf.scale.setScalar(.7); c.add(lf); } }
+  return { at, tg, rr };
+}
+const HANAP = [[0, 0], [.86, 0], [.88, .05], [.8, .1], [.56, .14], [.42, .22], [.24, .34], [.17, .48], [.2, .54], [.32, .6], [.2, .68], [.15, .82], [.18, .94], [.36, 1.02], [.72, 1.18], [.96, 1.46], [1.06, 1.8], [1.1, 2.06], [1.14, 2.12], [1.1, 2.15], [1.02, 2.06], [.96, 1.7], [.82, 1.36], [.5, 1.12], [0, 1.08]];
+function autBody(c, M, prof = HANAP, H = 2.15) {
+  const body = vessel(prof, M.ironBlack, H); c.add(body); const rAt = body.userData.rAt;
+  c.add(ring(.33, .035, .6, M.rust)); c.add(beadRing(.3, .66, 22, .022, M.ironBlack)); c.add(ring(.87, .025, .05, M.rust));
+  c.add(around(6, .345, .6, (i, a) => { const m = gem(.06, M.garnet); m.lookAt(Math.sin(a) * 9, .6, Math.cos(a) * 9); m.rotateX(Math.PI / 2); return m; }));
+  for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + .2, sa = Math.sin(a), ca = Math.cos(a), b = a + .5;
+    c.add(taper([[sa * .17, .9, ca * .17], [sa * .2, .7, ca * .2], [Math.sin(a + .2) * .3, .4, Math.cos(a + .2) * .3], [Math.sin(b) * .6, .16, Math.cos(b) * .6], [Math.sin(b + .2) * .84, .07, Math.cos(b + .2) * .84], [Math.sin(b + .25) * .98, .02, Math.cos(b + .25) * .98]], .05, .012, M.thorn, 60, 8, .3)); }
+  return rAt;
+}
+/* Automne A : le hanap aux cornes d'abondance */
+function autR1() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const rAt = autBody(c, M); c.add(ring(1.125, .035, 2.12, M.rust));
+  [-1, 1].forEach(s => hornHandle(c, M, [[s * (rAt(1.25) - .05), 1.25, 0], [s * 1.2, 1.12, 0], [s * 1.6, 1.4, 0], [s * 1.62, 1.85, 0], [s * 1.42, 2.25, 0]], .05, .3));
+  [0, Math.PI].forEach(a => { const r = ravenSpread(M); r.scale.setScalar(1.0); onSurface(r, a, rAt(1.6) + .04, 1.6, -.22); c.add(r); });
+  const rv = raven3D(M); rv.scale.setScalar(1.05); rv.position.set(.25, 2.38, .8); rv.rotation.y = .5; c.add(rv);
+  c.add(liquid(.97, 2.0, "#4a0610", "#0a0002", 1.4)); rimGlints(c, 1.13, 2.13, 4);
+  c.userData.glints.push([V3(.35, 2.62, 1.1), 1]);
+  return { g, c };
+}
+/* Automne B : le hanap couvert, coiffé d'un corbeau */
+function autR2() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const prof = [[0, 0], [.8, 0], [.82, .05], [.74, .1], [.5, .14], [.36, .22], [.22, .34], [.16, .48], [.2, .54], [.3, .6], [.2, .68], [.16, .8], [.3, .92], [.62, 1.04], [.86, 1.3], [.96, 1.62], [.98, 1.86], [.9, 1.86], [.88, 1.62], [.78, 1.32], [.5, 1.1], [0, 1.06]];
+  const rAt = autBody(c, M, prof, 1.86);
+  const lid = lathe([[0, 2.32], [.12, 2.3], [.18, 2.2], [.5, 2.1], [.88, 1.98], [1.0, 1.9], [1.0, 1.86], [0, 1.86]], M.ironBlack, 96); c.add(lid);
+  c.add(ring(.99, .035, 1.88, M.rust)); c.add(ring(.55, .025, 2.1, M.rust));
+  c.add(around(8, .72, 2.04, (i, a) => { const e = gem(.04, M.garnet); e.lookAt(Math.sin(a) * 9, 6, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  const rv = raven3D(M); rv.scale.setScalar(1.5); rv.position.set(0, 2.66, .05); c.add(rv);
+  [-1, 1].forEach(s => hornHandle(c, M, [[s * (rAt(1.15) - .05), 1.15, 0], [s * 1.15, 1.0, 0], [s * 1.5, 1.3, 0], [s * 1.52, 1.75, 0], [s * 1.32, 2.12, 0]], .05, .28));
+  [0, Math.PI].forEach(a => { const r = ravenSpread(M); r.scale.setScalar(.85); onSurface(r, a, rAt(1.5) + .04, 1.5, -.2); c.add(r); });
+  c.userData.glints.push([V3(.2, 3.0, .5), 1.1]); rimGlints(c, .99, 1.9, 4);
+  return { g, c };
+}
+/* Automne C : le grand calice aux cornes dressées, un corbeau sur chacune */
+function autR3() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const prof = [[0, 0], [.78, 0], [.8, .05], [.6, .12], [.34, .2], [.2, .34], [.14, .7], [.24, .8], [.14, .9], [.16, 1.1], [.32, 1.2], [.7, 1.36], [.92, 1.62], [.98, 1.95], [1.02, 2.15], [.95, 2.15], [.9, 1.95], [.84, 1.65], [.62, 1.42], [0, 1.36]];
+  const body = vessel(prof, M.ironBlack, 2.15); c.add(body); const rAt = body.userData.rAt;
+  c.add(ring(.25, .045, .8, M.rust)); c.add(ring(1.0, .035, 2.14, M.rust)); c.add(ring(.79, .025, .05, M.rust));
+  c.add(around(6, .26, .8, (i, a) => { const m = gem(.05, M.garnet); m.lookAt(Math.sin(a) * 9, .8, Math.cos(a) * 9); m.rotateX(Math.PI / 2); return m; }));
+  // les cornes partent du nœud, s'écartent et se dressent bien au-dessus de la lèvre
+  [-1, 1].forEach(s => { const H = hornHandle(c, M, [[s * .24, .8, 0], [s * .8, .75, 0], [s * 1.35, 1.1, 0], [s * 1.55, 1.75, 0], [s * 1.45, 2.4, 0], [s * 1.25, 2.7, 0]], .05, .34);
+    const P = H.at(.995), rv = raven3D(M); rv.scale.setScalar(.8); rv.position.set(P.x - s * .05, P.y + .32, 0); rv.rotation.y = s * .6; c.add(rv); });
+  [0, Math.PI].forEach(a => { const r = ravenSpread(M); r.scale.setScalar(.9); onSurface(r, a, rAt(1.75) + .04, 1.75, -.25); c.add(r); });
+  // couronne de feuilles mortes sous la lèvre
+  const lg = oakLeafGeo(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, y = 1.98, m = new T.Mesh(lg, i % 2 ? M.deadLeaf : M.rust); onSurface(m, a, rAt(y) + .02, y - .14, -.15, Math.PI + (i % 2 ? .5 : -.5)); c.add(m); }
+  c.add(liquid(.92, 2.05, "#4a0610", "#0a0002", 1.4)); rimGlints(c, 1.0, 2.15, 4);
+  return { g, c };
+}
+
+/* ---------- Printemps : trois mélanges du Graal des Ronces et du Calice Étranglé ---------- */
+function braid(c, M, y0, y1, n, r, rr = .085, turns = 3, spread = 0) {
+  for (let k = 0; k < n; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .05) { const a = k * 2 * Math.PI / n + t * Math.PI * turns, y = y1 - t * (y1 - y0), rad = r + (spread && t > .75 ? (t - .75) * spread : 0); pts.push([Math.sin(a) * rad, Math.max(.01, y), Math.cos(a) * rad]); }
+    thorny(c, pts, rr, rr * .85, M, 16, .15); }
+}
+function cage(c, M, Y0, R, n, rr = .065, flare = 1.2, turn = 1.3) {
+  for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, pts = [];
+    for (let t = 0; t <= 1.0001; t += .08) { const th = Math.PI - t * (Math.PI / 2 + .55), a = a0 + t * turn, r = R + .05 + (t > .75 ? (t - .75) * flare : 0);
+      pts.push([Math.sin(th) * Math.sin(a) * r, Y0 + Math.cos(th) * r + (t > .8 ? (t - .8) * .6 : 0), Math.sin(th) * Math.cos(a) * r]); }
+    thorny(c, pts, rr, rr * .35, M, 20, .2); }
+}
+function drips(c, M, rAtY, yTop, n, out = .02) {
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .1, len = .12 + ((i * 7) % 5) * .08, d = new T.Mesh(new T.CylinderGeometry(.035, .028, len, 10), M.blood); onSurface(d, a, rAtY(yTop - len / 2) + out, yTop - len / 2); c.add(d);
+    const dr = new T.Mesh(new T.SphereGeometry(.045, 12, 10), M.blood); dr.scale.y = 1.3; onSurface(dr, a, rAtY(yTop - len) + out + .005, yTop - len); c.add(dr); }
+}
+function roseRing(c, M, Y0, list, rad) { list.forEach(([a, y, s]) => { const r = rad(y), ro = rose(s); ro.position.set(Math.sin(a) * r, y, Math.cos(a) * r); ro.lookAt(Math.sin(a) * 9, y + 1.6, Math.cos(a) * 9); ro.rotateX(Math.PI / 2); c.add(ro); }); }
+const sphR = (Y0, R) => y => Math.sqrt(Math.max(.0004, R * R - (y - Y0) * (y - Y0)));
+/* A : le graal de verre sang dans un calice de bronze noir, étranglé de ronces */
+function printR1() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.8, R = .82;
+  c.add(lathe([[0, 0], [.95, 0], [.98, .1], [.75, .2], [.42, .32], [.3, .55], [.34, .75], [.45, .85], [.32, .95], [.3, Y0 - R + .02], [0, Y0 - R + .02]], M.bronzeBlack, 96));
+  const bowl = new T.Mesh(new T.SphereGeometry(R, 56, 32, 0, Math.PI * 2, Math.PI / 2 - .25, Math.PI / 2 + .25), M.glassBlood); bowl.position.y = Y0; c.add(bowl);
+  const top = Y0 + R * Math.sin(.25), rimR = R * Math.cos(.25); c.add(ring(rimR, .045, top, M.bronzeBlack)); c.add(liquid(rimR * .97, top - .04, "#e0141e", "#2a0004", 1.5));
+  // une ceinture de bronze sertie de rubis tient la coupe de verre
+  c.add(ring(R + .01, .05, Y0 - .05, M.bronzeBlack)); c.add(around(10, R + .05, Y0 - .05, (i, a) => { const e = gem(.05, M.ruby); e.lookAt(Math.sin(a) * 9, Y0, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  cage(c, M, Y0, R, 8, .07, 1.3);
+  for (let k = 0; k < 3; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .025) { const y = .05 + t * (Y0 - R - .02), a = k * 2.094 + t * Math.PI * 3; const r = y < .32 ? .7 - y * 1.2 : y < .55 ? .38 : .4; pts.push([Math.sin(a) * r, y, Math.cos(a) * r]); } thorny(c, pts, .07, .05, M, 20, .15); }
+  roseRing(c, M, Y0, [[.3, 1.55, 3], [2.1, 1.95, 2.6], [3.6, 1.6, 3.2], [5.0, 2.0, 2.6], [1.2, 2.25, 2.4], [4.2, 2.3, 2.4]], y => (y < top ? sphR(Y0, R)(y) : rimR) + .1 + Math.max(0, y - top) * .6);
+  drips(c, M, y => y > Y0 ? sphR(Y0, R)(y) : R, top, 9, .01);
+  rimGlints(c, rimR, top, 5); c.userData.glints.push([V3(0, Y0, R + .15), 1.2]);
+  return { g, c };
+}
+/* B : le calice de bronze étranglé, dont les ronces jaillissent de la lèvre en cage, sur un pied de ronces tressées */
+function printR2() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const body = vessel([[0, 1.0], [.4, 1.0], [.8, 1.15], [1.1, 1.45], [1.2, 1.85], [1.18, 2.1], [1.1, 2.1], [1.08, 1.85], [.98, 1.5], [.6, 1.25], [0, 1.2]], M.bronzeBlack, 2.1);
+  c.add(body); const rAt = body.userData.rAt; c.add(ring(1.15, .045, 2.1, M.bronzeBlack));
+  braid(c, M, 0, 1.02, 5, .13, .085, 3, 3.4);
+  // les ronces étranglent la panse puis jaillissent au-dessus de la lèvre
+  for (let k = 0; k < 6; k++) { const pts = [], a0 = k / 6 * Math.PI * 2; for (let t = 0; t <= 1.0001; t += .03) { const y = 1.05 + t * 1.6, a = a0 + t * Math.PI * 1.6, r = y < 2.1 ? rAt(y) + .07 : 1.2 + (y - 2.1) * .9; pts.push([Math.sin(a) * r, y, Math.cos(a) * r]); } thorny(c, pts, .07, .025, M, 26, .18); }
+  roseRing(c, M, 0, [[.4, 1.55, 3], [1.9, 1.75, 2.6], [3.3, 1.5, 3.2], [4.7, 1.8, 2.6], [1.1, 2.45, 2.4], [2.6, 2.5, 2.2], [4.0, 2.4, 2.4], [5.5, 2.5, 2.2]], y => y < 2.1 ? rAt(y) + .12 : 1.25 + (y - 2.1) * .9);
+  drips(c, M, rAt, 2.08, 12, .02);
+  const rb = gem(.15, M.ruby); onSurface(rb, 0, rAt(1.3) + .03, 1.3, Math.PI / 2 - .4); c.add(rb); c.userData.glints.push([V3(0, 1.33, rAt(1.3) + .16), 1.3]);
+  c.add(liquid(1.1, 2.02, "#d0121e", "#2a0004", 1.5)); rimGlints(c, 1.16, 2.1, 5);
+  return { g, c };
+}
+/* C : le graal de verre couronné d'épines, sur un lourd pied de bronze, le sang coule le long du verre */
+function printR3() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.85, R = .85;
+  c.add(lathe([[0, 0], [1.0, 0], [1.02, .12], [.8, .22], [.5, .34], [0, .36]], M.bronzeBlack, 96)); c.add(ring(1.0, .04, .12, M.bronzeBlack));
+  c.add(around(8, .78, .24, (i, a) => { const e = gem(.06, M.ruby); e.lookAt(Math.sin(a) * 9, 4, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  braid(c, M, .3, Y0 - R + .03, 5, .12, .085, 2.5);
+  const knot = new T.Mesh(new T.SphereGeometry(.24, 24, 16), M.bronzeBlack); knot.position.y = .95; knot.scale.y = .7; c.add(knot); const kg = gem(.1, M.ruby); kg.position.set(0, .95, .24); kg.rotation.x = Math.PI / 2; c.add(kg);
+  const bowl = new T.Mesh(new T.SphereGeometry(R, 56, 32, 0, Math.PI * 2, Math.PI / 2 - .25, Math.PI / 2 + .25), M.glassBlood); bowl.position.y = Y0; c.add(bowl);
+  const top = Y0 + R * Math.sin(.25), rimR = R * Math.cos(.25); c.add(liquid(rimR * .97, top - .04, "#e0141e", "#2a0004", 1.5));
+  cage(c, M, Y0, R, 6, .06, .4, 1.0);
+  // la couronne d'épines : trois ronces tressées en anneau autour de la lèvre
+  for (let k = 0; k < 3; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .01) { const a = t * Math.PI * 2, w = k * 2.094 + t * Math.PI * 14; pts.push([Math.sin(a) * (rimR + .06 + Math.cos(w) * .05), top + .02 + Math.sin(w) * .05, Math.cos(a) * (rimR + .06 + Math.cos(w) * .05)]); } thorny(c, pts, .045, .045, M, 50, .1); }
+  roseRing(c, M, Y0, [[.6, top + .05, 2.8], [2.7, top + .05, 2.8], [4.8, top + .05, 2.8], [1.6, Y0 - .3, 2.6], [3.7, Y0 - .3, 2.6], [5.7, Y0 - .2, 2.4]], y => (y < top ? sphR(Y0, R)(y) + .08 : rimR + .12));
+  drips(c, M, y => y > Y0 ? sphR(Y0, R)(y) : R, top, 10, .01);
+  rimGlints(c, rimR, top, 5); c.userData.glints.push([V3(0, .98, .4), 1.1]);
+  return { g, c };
+}
+
+/* ---------- Été : la Couronne d'Éclipse, enrichie ---------- */
+function eteC2() {
+  const r = eteC(), M = window.__ME, c = r.c, rAt = c.userData.rAt;
+  // une ceinture de rubis sertis d'or autour de la panse
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, y = 1.52, e = gem(.055, M.ruby); onSurface(e, a, rAt(y) + .025, y, Math.PI / 2); c.add(e);
+    const st = new T.Mesh(new T.TorusGeometry(.06, .012, 6, 20), M.gold); onSurface(st, a, rAt(y) + .012, y); c.add(st); if (k % 3 === 0) c.userData.glints.push([V3(Math.sin(a) * (rAt(y) + .1), y, Math.cos(a) * (rAt(y) + .1)), .7]); }
+  c.add(ring(rAt(1.4) + .01, .02, 1.4, M.gold)); c.add(ring(rAt(1.64) + .01, .02, 1.64, M.gold));
+  c.add(beadRing(rAt(1.86) + .01, 1.86, 60, .018, M.gold));
+  // petites flammes d'or appliquées sous la ceinture, rayons d'or sur la base de la panse
+  const fg = flameGeo(.2, .06); for (let k = 0; k < 14; k++) { const a = (k + .5) / 14 * Math.PI * 2, f = new T.Mesh(fg, M.gold); onSurface(f, a, rAt(1.25) + .015, 1.17, -.3); c.add(f); }
+  // le grand rubis de la face, dans un soleil d'or, et son jumeau au dos
+  [0, Math.PI].forEach(a => { const sun = new T.Group(); const disc = new T.Mesh(new T.CylinderGeometry(.14, .14, .03, 32), M.gold); disc.rotation.x = Math.PI / 2; sun.add(disc);
+    const ray = flameGeo(.16, .04); for (let k = 0; k < 12; k++) { const m = new T.Mesh(ray, M.gold), b = k / 12 * Math.PI * 2; m.position.set(Math.cos(b) * .13, Math.sin(b) * .13, 0); m.rotation.z = b - Math.PI / 2; sun.add(m); }
+    const rb = gem(.1, M.ruby); rb.rotation.x = Math.PI / 2; rb.position.z = .03; sun.add(rb); onSurface(sun, a, rAt(1.52) + .03, 1.52, -.08); c.add(sun);
+    c.userData.glints.push([V3(Math.sin(a) * (rAt(1.52) + .15), 1.55, Math.cos(a) * (rAt(1.52) + .15)), 1.4]); });
+  // rubis sur le nœud et le pied
+  c.add(around(8, .45, .66, (i, a) => { const e = gem(.045, M.ruby); e.lookAt(Math.sin(a) * 9, .66, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }, .2));
+  c.add(around(12, .9, .07, (i, a) => { const e = gem(.04, M.garnet); e.lookAt(Math.sin(a) * 9, 3, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  return r;
+}
+/* ================= tour 5 : les quatre coupes retenues ================= */
+// corbeau héraldique : corps effilé, bec long, ailes dressées en plumes séparées, queue en éventail ; tourné vers +z
+function ravenNoble(M, spread = 1) {
+  const g = new T.Group();
+  const body = lathe([[0, -.42], [.07, -.36], [.13, -.2], [.16, 0], [.15, .14], [.11, .26], [.07, .34], [0, .38]], M.feather, 32); body.rotation.x = Math.PI / 2 - .85; g.add(body);
+  const head = new T.Mesh(new T.SphereGeometry(.105, 24, 18), M.feather); head.scale.set(.9, .95, 1.2); head.position.set(0, .35, .2); g.add(head);
+  const beak = new T.Mesh(new T.ConeGeometry(.045, .26, 10), M.ironBlack); beak.position.set(0, .32, .37); beak.rotation.x = Math.PI / 2 + .25; beak.scale.x = .75; g.add(beak);
+  [-1, 1].forEach(s => { const e = gem(.022, M.garnet); e.position.set(s * .075, .37, .25); e.lookAt(s * 4, 1.4, 2.5); e.rotateX(Math.PI / 2); g.add(e); });
+  // plumes de la gorge
+  for (let k = 0; k < 5; k++) { const f = new T.Mesh(new T.ConeGeometry(.03, .16, 5), M.feather); f.position.set((k - 2) * .035, .24, .24); f.rotation.x = Math.PI - .3; g.add(f); }
+  // ailes repliées le long du corps, en trois couches de plumes
+  const fg = leafGeo(.085, .55, 2);
+  [-1, 1].forEach(s => { const w = new T.Group(); w.position.set(s * .135, .16, .08); w.rotation.set(.62, 0, s * -.08);
+    [[.6, 1, 0], [.82, .8, -.05], [1.0, .62, -.1]].forEach(([L, W, dy], k) => { const m = new T.Mesh(extr([[0, 0], [.07 * W, -.04], [.09 * W, -.25 * L], [.05 * W, -.5 * L], [0, -.6 * L], [-.03 * W, -.35 * L], [-.04 * W, -.08]], .025, .01), M.feather);
+      m.rotation.y = s * Math.PI / 2; m.position.set(s * k * .008, dy, -k * .03); w.add(m); });
+    for (let k = 0; k < 4; k++) { const f = new T.Mesh(fg, M.feather); f.scale.set(.7, .45, 1); f.rotation.set(Math.PI, s * Math.PI / 2, 0); f.position.set(s * .01, -.5 - k * .02, -.06 - k * .025); w.add(f); }
+    g.add(w); });
+  // queue en éventail
+  for (let k = 0; k < 5; k++) { const f = new T.Mesh(fg, M.feather); f.scale.set(1.1, .8, 1); f.position.set(0, -.24, -.14); f.rotation.set(-Math.PI / 2 - .9, 0, (k - 2) * .22); g.add(f); }
+  // pattes et serres
+  [-1, 1].forEach(s => { const l = new T.Mesh(new T.CylinderGeometry(.014, .012, .16, 6), M.ironBlack); l.position.set(s * .06, -.18, .03); g.add(l);
+    for (let q = -1; q <= 1; q++) { const t = new T.Mesh(new T.ConeGeometry(.013, .1, 6), M.ironBlack); t.position.set(s * .06 + q * .028, -.26, .07); t.rotation.set(Math.PI / 2 + .5, 0, q * .35); g.add(t); }
+    const back = new T.Mesh(new T.ConeGeometry(.012, .08, 6), M.ironBlack); back.position.set(s * .06, -.26, -.03); back.rotation.x = -Math.PI / 2 - .5; g.add(back); });
+  return g;
+}
+/* Automne : le Calice des Cornes, sans le corbeau gravé, deux corbeaux héraldiques sur les cornes */
+function autF() {
+  const M = mats("automne"), g = new T.Group(); g.add(rockBase("Automne 2026", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const prof = [[0, 0], [.78, 0], [.8, .05], [.6, .12], [.34, .2], [.2, .34], [.14, .7], [.24, .8], [.14, .9], [.16, 1.1], [.32, 1.2], [.7, 1.36], [.92, 1.62], [.98, 1.95], [1.02, 2.15], [.95, 2.15], [.9, 1.95], [.84, 1.65], [.62, 1.42], [0, 1.36]];
+  const body = vessel(prof, M.ironBlack, 2.15); c.add(body); const rAt = body.userData.rAt;
+  c.add(ring(.25, .045, .8, M.rust)); c.add(ring(1.0, .035, 2.14, M.rust)); c.add(ring(.79, .025, .05, M.rust)); c.add(ring(rAt(1.5) + .01, .025, 1.5, M.rust));
+  c.add(around(6, .26, .8, (i, a) => { const m = gem(.05, M.garnet); m.lookAt(Math.sin(a) * 9, .8, Math.cos(a) * 9); m.rotateX(Math.PI / 2); return m; }));
+  c.add(around(10, rAt(1.5) + .03, 1.5, (i, a) => { const m = gem(.045, M.garnet); m.lookAt(Math.sin(a) * 9, 1.5, Math.cos(a) * 9); m.rotateX(Math.PI / 2); return m; }, .3));
+  [-1, 1].forEach(s => { const H = hornHandle(c, M, [[s * .24, .8, 0], [s * .8, .75, 0], [s * 1.35, 1.1, 0], [s * 1.55, 1.75, 0], [s * 1.45, 2.4, 0], [s * 1.25, 2.7, 0]], .05, .34);
+    const P = H.at(.995), rv = ravenNoble(M); rv.scale.setScalar(1.2); rv.position.set(P.x - s * .02, P.y + .36, 0); rv.rotation.y = s * Math.PI / 2 * .8; c.add(rv);
+    c.userData.glints.push([V3(P.x + s * .3, P.y + .58, .15), .8]); });
+  const lg = oakLeafGeo(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, y = 1.98, m = new T.Mesh(lg, i % 2 ? M.deadLeaf : M.thorn); onSurface(m, a, rAt(y) + .02, y - .14, -.15, Math.PI + (i % 2 ? .5 : -.5)); c.add(m); }
+  c.add(liquid(.92, 2.05, "#4a0610", "#0a0002", 1.4)); rimGlints(c, 1.0, 2.15, 4);
+  return { g, c };
+}
+const BUILD = { "automne-c": autF, "hiver-b": hivB, "printemps-a": printR1, "ete-c": eteC2 };
+const PART = { automne: ["leaf", 46, -1, false, [[.3, .09, .04], [.16, .06, .04], [.4, .12, .05], [.1, .08, .08]], .2], hiver: ["snow", 110, -1, false, [[.55, .55, .7], [.3, .3, .4], [.75, .74, .88]], .09],
+  printemps: ["petal", 50, -1, false, [[.4, .02, .06], [.14, .01, .03], [.6, .04, .08]], .16], ete: ["ember", 90, 1, true, [[2.4, .5, .15], [1.8, .25, .05], [2.8, .9, .2]], .07] };
+/* Hiver : le calice gèle tout autour de lui */
+function hivF() {
+  const r = hivB(), M = mats("hiver"), c = r.c;
+  // une nappe de glace noire qui recouvre la roche
+  const geo = new T.IcosahedronGeometry(1.5, 3), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = 1.0 + (fbm(x * 2 + 3, z * 2) - .4) * .18; p.setXYZ(i, x * f, Math.max(-.04, y * .07) + .01, z * f); }
+  geo.computeVertexNormals(); c.add(new T.Mesh(geo, M.blackIce));
+  // de grands éclats qui rayonnent depuis le pied, comme une onde de gel
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + rnd() * .2, rr = .75 + rnd() * .55, h = .35 + rnd() * .6 * (1.4 - rr * .6), cr = crystal(h, .06 + rnd() * .05, i % 3 ? M.blackIce : M.obsidian);
+    cr.position.set(Math.sin(a) * rr, 0, Math.cos(a) * rr); alignTo(cr, V3(Math.sin(a) * (.6 + rnd() * .5), 1, Math.cos(a) * (.6 + rnd() * .5)), UP); c.add(cr);
+    if (i % 4 === 0) c.userData.glints.push([V3(Math.sin(a) * (rr + h * .5), h + .1, Math.cos(a) * (rr + h * .5)), .8]); }
+  // un tapis de petits cristaux tout autour du pied
+  for (let i = 0; i < 40; i++) { const a = rnd() * Math.PI * 2, rr = .5 + rnd() * .5, cr = crystal(.06 + rnd() * .2, .02 + rnd() * .025, rnd() < .4 ? M.obsidian : M.blackIce); cr.position.set(Math.sin(a) * rr, .02, Math.cos(a) * rr); cr.rotation.set((rnd() - .5) * 1.1, 0, (rnd() - .5) * 1.1); c.add(cr); }
+  // le gel grimpe le long de la tige
+  for (let i = 0; i < 22; i++) { const t = rnd(), a = rnd() * Math.PI * 2, y = .2 + t * .6, rr = .24 + (1 - t) * .12, cr = crystal(.08 + rnd() * .18, .02 + rnd() * .02, M.blackIce);
+    cr.position.set(Math.sin(a) * rr, y, Math.cos(a) * rr); alignTo(cr, V3(Math.sin(a), .9, Math.cos(a)), UP); c.add(cr); }
+  // stalactites qui pendent du rebord de la roche
+  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, L = .1 + .3 * ((i * 7) % 9) / 8, m = new T.Mesh(new T.ConeGeometry(.03, L, 5), M.blackIce); m.rotation.x = Math.PI; m.position.set(Math.sin(a) * 1.42, -.2 - L / 2, Math.cos(a) * 1.42); c.add(m); }
+  // un souffle froid au ras du sol
+  const [cv, x] = cnv(256, 256), gr = x.createRadialGradient(128, 128, 30, 128, 128, 128); gr.addColorStop(0, "rgba(160,150,255,0)"); gr.addColorStop(.55, "rgba(150,140,255,.12)"); gr.addColorStop(1, "rgba(160,150,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  const mist = new T.Mesh(new T.PlaneGeometry(4.2, 4.2), new T.MeshBasicMaterial({ map: tex(cv, true), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); mist.rotation.x = -Math.PI / 2; mist.position.y = .12; c.add(mist);
+  return r;
+}
+/* Printemps : le Graal Étranglé, plus massif */
+function printF() {
+  const M = mats("printemps"); window.__M = M; const g = new T.Group(); g.add(rockBase("Printemps 2027", M));
+  const c = new T.Group(); c.position.y = .6; c.userData.glints = []; g.add(c);
+  const Y0 = 1.85, R = .95;
+  c.add(lathe([[0, 0], [1.18, 0], [1.22, .14], [.95, .27], [.58, .4], [.42, .62], [.46, .82], [.6, .93], [.44, 1.02], [.42, Y0 - R + .03], [0, Y0 - R + .03]], M.bronzeBlack, 96));
+  c.add(ring(1.2, .05, .14, M.bronzeBlack)); c.add(ring(.6, .06, .93, M.bronzeBlack));
+  c.add(around(10, .95, .27, (i, a) => { const e = gem(.07, M.ruby); e.lookAt(Math.sin(a) * 9, 4, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  c.add(around(8, .63, .93, (i, a) => { const e = gem(.06, M.ruby); e.lookAt(Math.sin(a) * 9, .93, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }, .2));
+  const bowl = new T.Mesh(new T.SphereGeometry(R, 64, 36, 0, Math.PI * 2, Math.PI / 2 - .25, Math.PI / 2 + .25), M.glassBlood); bowl.position.y = Y0; c.add(bowl);
+  const top = Y0 + R * Math.sin(.25), rimR = R * Math.cos(.25); c.add(ring(rimR, .06, top, M.bronzeBlack)); c.add(liquid(rimR * .97, top - .05, "#e0141e", "#2a0004", 1.5));
+  c.add(ring(R + .015, .075, Y0 - .05, M.bronzeBlack)); c.add(ring(R * .8, .05, Y0 - .55, M.bronzeBlack));
+  c.add(around(12, R + .08, Y0 - .05, (i, a) => { const e = gem(.07, M.ruby); e.lookAt(Math.sin(a) * 9, Y0, Math.cos(a) * 9); e.rotateX(Math.PI / 2); return e; }));
+  cage(c, M, Y0, R, 9, .09, 1.1);
+  for (let k = 0; k < 4; k++) { const pts = []; for (let t = 0; t <= 1.0001; t += .025) { const y = .05 + t * (Y0 - R - .02), a = k * 1.5708 + t * Math.PI * 3; const r = y < .4 ? .95 - y * 1.3 : y < .7 ? .5 : .52; pts.push([Math.sin(a) * r, y, Math.cos(a) * r]); } thorny(c, pts, .095, .07, M, 22, .15); }
+  roseRing(c, M, Y0, [[.3, 1.6, 3.8], [2.1, 2.0, 3.2], [3.6, 1.65, 4], [5.0, 2.05, 3.2], [1.2, 2.35, 3], [4.2, 2.4, 3], [2.9, 1.3, 3.4], [5.8, 1.35, 3.4]], y => (y < top ? sphR(Y0, R)(y) : rimR) + .12 + Math.max(0, y - top) * .55);
+  drips(c, M, y => y > Y0 ? sphR(Y0, R)(y) : R, top, 12, .015);
+  rimGlints(c, rimR, top, 5); c.userData.glints.push([V3(0, Y0, R + .2), 1.2]);
+  return { g, c };
+}
+BUILD["hiver-b"] = hivF; BUILD["printemps-a"] = printF;
+
+/* ================= la scène ================= */
+const POST = !!(T && T.EffectComposer && T.UnrealBloomPass && T.ShaderPass && T.RenderPass);
+const Finish = { uniforms: { tDiffuse: { value: null }, exposure: { value: 1.05 }, vig: { value: .55 }, time: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, vig, time; varying vec2 vUv;
+  vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * exposure; c = aces(c); c = pow(c, vec3(1.0/2.2));
+    vec2 d = vUv - vec2(.5, .48); c *= 1.0 - vig * smoothstep(.25, .85, length(d * vec2(1.0, 1.15)));
+    float n = fract(sin(dot(vUv * 1000.0 + time, vec2(12.9898, 78.233))) * 43758.5453); c += (n - .5) * .018; gl_FragColor = vec4(c, 1.0); }` };
+function makeStage(canvas, idx, opts = {}) {
+  const C = CUPS[idx], id = C.s;
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !POST, powerPreference: "high-performance" });
+  const pr = Math.min(opts.pr || 1.75, window.devicePixelRatio || 1); renderer.setPixelRatio(pr);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  if (!POST) { renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+  const scene = new T.Scene(); scene.environment = makeEnv(renderer, id === "hiver");
+  const bgt = tex(bgCanvas(C.bg), true); bgt.wrapS = T.ClampToEdgeWrapping; scene.background = bgt;
+  const cam = new T.PerspectiveCamera(opts.fov || 27, 1, .1, 100);
+  PLATE = opts.label || null; const { g: cup, c: body, H } = BUILD[C.id](); PLATE = null; scene.add(cup);
+  cup.traverse(o => { if (o.isMesh && !o.userData.liquid) { o.castShadow = true; o.receiveShadow = true; } });
+  // lumières : une douche de lumière chaude par le haut (ombres), une bougie qui vacille, un contre-jour froid
+  const spot = new T.SpotLight(id === "hiver" ? 0xc8ccff : 0xffd8c8, id === "hiver" ? 1.8 : 2.0, 30, .42, .7, 1.2); spot.position.set(1.4, 9.5, 3.4); spot.target.position.set(0, 1.4, 0); scene.add(spot, spot.target);
+  spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -.0004; spot.shadow.camera.near = 4; spot.shadow.camera.far = 16;
+  const key = new T.PointLight(0xffa080, 1.1, 20); key.position.set(-3.5, 3.5, 4); scene.add(key);
+  const rim = new T.PointLight(id === "hiver" ? 0x8a7aff : 0xff3a30, 1.5, 20); rim.position.set(3, 3.5, -4); scene.add(rim);
+  const inner = new T.PointLight(new T.Color().setRGB(...PART[id][4][0].map(v => Math.min(1, v))), .9, 3); inner.position.set(0, 3.0, 0); scene.add(inner);
+  scene.add(new T.AmbientLight(0x2a1012, .4));
+  // faisceau de lumière poussiéreux qui tombe sur la coupe
+  const [bc, bx] = cnv(4, 128), bg = bx.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, "rgba(0,0,0,1)"); bg.addColorStop(.25, `rgb(${C.rc})`); bg.addColorStop(1, "#000"); bx.fillStyle = bg; bx.fillRect(0, 0, 4, 128);
+  const beam = new T.Mesh(new T.CylinderGeometry(.5, 2.3, 9, 48, 1, true), new T.MeshBasicMaterial({ map: tex(bc, true), transparent: true, opacity: .07, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+  beam.position.set(.5, 6.0, 1.0); beam.rotation.z = -.12; beam.rotation.x = .2; scene.add(beam);
+  // halo au sol
+  const [hc, hx] = cnv(128, 128), rg = hx.createRadialGradient(64, 64, 0, 64, 64, 64); rg.addColorStop(0, `rgba(${C.rc},.45)`); rg.addColorStop(1, `rgba(${C.rc},0)`); hx.fillStyle = rg; hx.fillRect(0, 0, 128, 128);
+  const halo = new T.Mesh(new T.PlaneGeometry(5, 5), new T.MeshBasicMaterial({ map: tex(hc, true), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); halo.rotation.x = -Math.PI / 2; halo.position.y = .004; scene.add(halo);
+  // éclats d'étoile qui scintillent sur le métal et les pierres
+  const gm = new T.SpriteMaterial({ map: tex(sprite("glint"), true), blending: T.AdditiveBlending, depthWrite: false, transparent: true }); gm.color.setScalar(2.2);
+  const glints = body.userData.glints.map(([p, s], k) => { const sp = new T.Sprite(gm.clone()); sp.position.copy(p); sp.userData = { s: s * .3, ph: k * 1.618, sp: .5 + (k % 5) * .17 }; body.add(sp); return sp; });
+  // particules de la saison
+  const [pk, N0, dir, add, cols, psz] = PART[id], N = Math.round(N0 * (opts.parts || 1)), pos = new Float32Array(N * 3), col = new Float32Array(N * 3), pv = [];
+  for (let i = 0; i < N; i++) { const a = rnd() * Math.PI * 2, r = .9 + rnd() * 2.6; pos.set([Math.sin(a) * r, rnd() * 7 - .5, Math.cos(a) * r - .4], i * 3); col.set(cols[i % cols.length], i * 3); pv.push([.004 + rnd() * .008, rnd() * 6, .3 + rnd() * .7]); }
+  const pgeo = new T.BufferGeometry(); pgeo.setAttribute("position", new T.BufferAttribute(pos, 3)); pgeo.setAttribute("color", new T.BufferAttribute(col, 3));
+  const pts = new T.Points(pgeo, new T.PointsMaterial({ size: psz, map: tex(sprite(pk), true), vertexColors: true, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, alphaTest: add ? 0 : .3, sizeAttenuation: true }));
+  scene.add(pts);
+  let rays = null; if (opts.rays) { rays = new T.Mesh(new T.PlaneGeometry(16, 16), new T.MeshBasicMaterial({ map: tex(raysCanvas(C.rc.split(",").map(Number)), true), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); rays.position.set(0, 2.4, -4); scene.add(rays); }
+
+  let composer = null, finish = null, bloom = null;
+  if (POST) { try {
+    const gl2 = renderer.capabilities.isWebGL2, RT = gl2 && T.WebGLMultisampleRenderTarget ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
+    const rt = new RT(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: gl2 ? T.HalfFloatType : T.UnsignedByteType });
+    composer = new T.EffectComposer(renderer, rt); composer.addPass(new T.RenderPass(scene, cam));
+    bloom = new T.UnrealBloomPass(V2(256, 256), (opts.bloom || .5) * (id === "hiver" ? .6 : 1), .5, .9); composer.addPass(bloom);
+    finish = new T.ShaderPass(Finish); composer.addPass(finish);
+  } catch (e) { composer = null; renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; } }
+
+  const st = { renderer, scene, cam, cup, body, key, spot, rays, rot: opts.startRot || .4, vel: 0, drag: null, running: false, t0: performance.now() };
+  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h;
+    const fit = opts.fit || 1, d = (cam.aspect < .62 ? 15.2 : cam.aspect < .9 ? 12.6 : 11.4) * fit; cam.position.set(0, 3.9, d); cam.lookAt(0, opts.lookY || 1.95, 0); cam.updateProjectionMatrix();
+    if (composer) { composer.setPixelRatio(pr); composer.setSize(w, h); bloom.resolution.set(w * pr / 2, h * pr / 2); } }
+  size(); st.size = size;
+  const wp = V3(0, 0, 0);
+  st.frame = now => { const t = (now - st.t0) / 1000;
+    if (!st.drag) { st.rot += .0035 + st.vel; st.vel *= .94; }
+    cup.rotation.y = st.rot;
+    key.intensity = 1.05 + Math.sin(t * 7.3) * .07 + Math.sin(t * 13.1) * .05; inner.intensity = .8 + Math.sin(t * 2.1) * .15;
+    glints.forEach(s => { s.getWorldPosition(wp); const face = Math.max(0, Math.min(1, (wp.z + .2) * 1.5)); const u = s.userData, k = Math.pow(Math.max(0, Math.sin(t * u.sp + u.ph)), 14) * face;
+      s.material.opacity = k; s.scale.setScalar(u.s * (.4 + k)); s.material.rotation = t * .3 + u.ph; });
+    const P = pgeo.attributes.position.array;
+    for (let i = 0; i < N; i++) { const v = pv[i]; v[1] += .02; P[i * 3 + 1] += dir * v[0] * (opts.rays ? 1.4 : 1); P[i * 3] += Math.sin(v[1]) * .004 * v[2]; P[i * 3 + 2] += Math.cos(v[1] * .7) * .003;
+      if (dir < 0 && P[i * 3 + 1] < -.3) P[i * 3 + 1] = 6.5; if (dir > 0 && P[i * 3 + 1] > 6.5) P[i * 3 + 1] = .2; }
+    pgeo.attributes.position.needsUpdate = true;
+    if (opts.onFrame) opts.onFrame(st, t);
+    if (composer) { finish.uniforms.time.value = t % 10; composer.render(); } else renderer.render(scene, cam); };
+  st.loop = now => { if (!st.running) return; st.frame(now); requestAnimationFrame(st.loop); };
+  st.start = () => { if (st.running) return; st.running = true; requestAnimationFrame(st.loop); };
+  st.stop = () => { st.running = false; };
+  st.dispose = () => { st.stop(); renderer.dispose(); renderer.forceContextLoss && renderer.forceContextLoss(); };
+  return st;
+}
+
+
+    return { makeStage, CUPS, idx: s => CUPS.findIndex(c => c.s === s) };
+  }
+  return { load };
+})();
+
 /* ---------- Coupes de saison : le champion de la saison reçoit la coupe de sa saison ---------- */
 const COUPE_MUSIC = { automne: { root: 38 }, hiver: { root: 40, flavor: { celesta: 1 } }, printemps: { root: 41, flavor: { harp: 1 } }, ete: { root: 36 } };
 const COUPE_INFO = { automne: ["Le Calice des Moissons", "230,140,80", "Automne", "Champion de l'Automne"], hiver: ["La Couronne de Givre", "190,220,255", "Hiver", "Champion de l'Hiver"],
@@ -8369,6 +9238,114 @@ async function coupeThumbs() {
 }
 function coupeAction(act, el) {
   if (act === "cp-show") { const r = state.records["saison-" + el.dataset.k]; if (r) coupeReveal({ s: coupeSaison(r.k), nom: r.nom, who: r.lum || [], why: coupeWhy(r) }); }
+}
+
+
+/* ---------- Coupes des Ténèbres : le Roi des Ténèbres de la saison (le plus de gorgées bues) reçoit la coupe sombre de sa saison ---------- */
+const TEN_INFO = { automne: ["Le Calice des Cornes", "190,64,44", "Automne", "Roi des Ténèbres de l'Automne"], hiver: ["Le Calice du Gel Éternel", "140,130,240", "Hiver", "Roi des Ténèbres de l'Hiver"],
+  printemps: ["Le Graal Étranglé", "210,30,44", "Printemps", "Roi des Ténèbres du Printemps"], ete: ["La Couronne d'Éclipse", "240,100,40", "Été", "Roi des Ténèbres de l'Été"] };
+const coupesNoiresDe = id => Object.entries(state.records).filter(([k, r]) => k.startsWith("saison-") && r && (r.ten || []).includes(id)).map(([, r]) => r).sort((a, b) => a.k.localeCompare(b.k));
+const coupeNoireWhy = r => `${r.gam} gorgées en ${r.n} soirée${r.n > 1 ? "s" : ""}`;
+// Coupes des Ténèbres : bruitages de la révélation, calés sur l'image (la coupe monte de 0,3 à 2,9 s, choc, puis le nom s'écrit à 3,9 s)
+function coupeNoireSfx(ctx, s, dest) {
+  if (!ctx) return;
+  const out = ctx.createGain(); out.gain.value = .7; out.connect(dest || ctx.destination);
+  const T = ctx.currentTime + 0.05, nb = {};
+  const noise = d => { const k = Math.ceil(d * 10); if (nb[k]) return nb[k]; const n = Math.ceil(ctx.sampleRate * (k / 10 + .1)), b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; return nb[k] = b; };
+  const env = (g, t, d, v, a = .02) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(a, d / 2)); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
+  const tone = (f, at, d, type = "sine", v = .2, f2, a) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = T + at; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, d, v, a); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); };
+  const hiss = (at, d, f = 800, v = .2, type = "bandpass", f2, a, q = 1) => { const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), t = T + at; src.buffer = noise(d); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, d, v, a); src.connect(fl).connect(g).connect(out); src.start(t); src.stop(t + d + .1); };
+  // commun : la terre gronde pendant que la coupe sort du sol, puis le choc et un tonnerre lointain
+  hiss(0, 2.9, 70, .5, "lowpass", 220, 2.4); tone(32, .2, 2.7, "sine", .32, 48, 2.2); tone(64, .6, 2.3, "triangle", .05, 96, 2);
+  tone(78, 2.9, 1.8, "sine", .6, 26, .005); tone(156, 2.9, .5, "triangle", .14, 60, .005); hiss(2.9, .7, 900, .5, "lowpass", 90, .004);
+  hiss(3.3, 3.2, 320, .22, "lowpass", 60, .5);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  if (s === "automne") {
+    // corbeaux qui croassent, feuilles mortes balayées
+    [[3.15, 1], [3.55, .8], [4.5, .9], [5.3, .6]].forEach(([at, v]) => { tone(820, at, .2, "sawtooth", .05 * v, 480, .01); tone(1240, at, .16, "square", .015 * v, 760, .01); hiss(at, .2, 1500, .06 * v, "bandpass", 900, .01, 4); });
+    hiss(3.0, 2.6, 3500, .07, "highpass", 6000, .8); hiss(.4, 2.4, 2800, .04, "highpass", 5000, 1.5);
+  } else if (s === "hiver") {
+    // la glace craque et gagne tout autour, éclats de cristal, vent glacé
+    [2.95, 3.05, 3.2, 3.42, 3.7, 4.05, 4.6].forEach((at, i) => { hiss(at, .09, 3500, .32 - i * .03, "highpass", null, .002); tone(rnd(90, 140), at, .12, "square", .05, 50, .002); });
+    for (let i = 0; i < 14; i++) tone(rnd(2200, 4800), 3.1 + i * rnd(.12, .22), .5, "sine", .03, null, .003);
+    hiss(.2, 6, 500, .09, "bandpass", 1400, 2, 3);
+  } else if (s === "printemps") {
+    // les ronces se resserrent en grinçant, un cœur bat, le sang goutte
+    for (let i = 0; i < 9; i++) tone(rnd(70, 110), .5 + i * .25, .22, "sawtooth", .045, rnd(55, 90), .05);
+    [3.4, 3.65, 4.6, 4.85, 5.8, 6.05].forEach((at, i) => { tone(58, at, .28, "sine", i % 2 ? .3 : .45, 40, .005); hiss(at, .08, 150, .2, "lowpass", null, .003); });
+    [4.2, 5.1, 5.55, 6.4].forEach(at => tone(1500, at, .09, "sine", .07, 420, .003));
+  } else if (s === "ete") {
+    // souffle de feu, la couronne s'embrase, crépitements
+    hiss(2.5, 1.6, 250, .35, "bandpass", 2200, .9, 1.5); tone(48, 2.9, 3, "sine", .18, 44, .3);
+    for (let i = 0; i < 40; i++) hiss(3 + rnd(0, 3.5), .03, rnd(2500, 6000), rnd(.05, .14), "highpass", null, .002);
+    hiss(3.2, 3.4, 400, .08, "bandpass", 300, 1, 1);
+  }
+}
+function coupeNoireReveal(c, done) {
+  try { if (typeof soundOn === "undefined" || soundOn) coupeNoireSfx(typeof audio === "function" ? audio() : null, c.s); } catch (e) {}
+  const [cname, rc] = TEN_INFO[c.s];
+  TroMusic.themePlay("ten-" + c.s, 3);
+  const el = document.createElement("div"); el.className = "cp-rv"; el.style.setProperty("--rc", rc); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", cname);
+  el.innerHTML = `<canvas class="gl"></canvas><div class="cp-glow"></div><div class="cp-flash"></div><div class="cp-txt"><div class="cp-tier">Roi des Ténèbres · ${esc(c.nom)}</div><div class="cp-nm"></div><div class="cp-who">${esc(c.who.map(name).join(", "))} · ${esc(c.why)}</div></div><div class="cp-tap">Touche pour continuer</div>`;
+  document.body.appendChild(el);
+  let st = null, gone = false;
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  CoupeNoire3D.load().then(L => {
+    if (gone) return;
+    st = L.makeStage(el.querySelector("canvas.gl"), L.idx(c.s), { fov: 30, fit: 1.0, lookY: 1.55, startRot: -2.6, rays: true, parts: 1.6, bloom: .75, pr: 2, label: c.nom,
+      onFrame: (s, t) => { const k = ease(Math.min(1, Math.max(0, (t - .3) / 2.6))); s.cup.position.y = -3.4 * (1 - k) + .25; s.cup.scale.setScalar(.6 + .4 * k);
+        if (t < 3.2) s.rot += .09 * (1 - k); s.key.intensity = (1.1 + Math.sin(t * 7.3) * .08) * (.2 + .8 * k); s.spot.intensity = 2.0 * Math.min(1, Math.max(0, (t - 1.2) / 1.6));
+        if (s.rays) { s.rays.material.opacity = .12 * Math.min(1, Math.max(0, (t - 2.6) / 1.2)); s.rays.rotation.z = t * .06; } } });
+    st.start(); el.classList.add("on");
+  }).catch(() => el.classList.add("flat"));
+  const nm = el.querySelector(".cp-nm"); let n = 0; const typer = setTimeout(function tick() { nm.textContent = cname.slice(0, ++n); if (n < cname.length) setTimeout(tick, 70); }, 3900);
+  const t0 = Date.now();
+  el.addEventListener("click", () => {
+    if (Date.now() - t0 < 1500) return;
+    gone = true; clearTimeout(typer); TroMusic.stopMusic(1.2); if (st) st.dispose(); el.remove(); if (done) done();
+  });
+}
+/* vitrine : une deuxième rangée sous les coupes de saison, en ombre tant qu'elles ne sont pas gagnées */
+const CPN_THUMB = {};
+function coupeNoireVitrineHTML(id) {
+  const won = coupesNoiresDe(id);
+  if (won.length) TroMusic.preloadThemes([...new Set(won.map(r => "ten-" + coupeSaison(r.k)))].map(s => [s, 3]));
+  setTimeout(coupeNoireThumbs, 160);
+  const cells = COUPE_ORDRE.map(s => {
+    const w = won.filter(r => coupeSaison(r.k) === s), [cname, , , roi] = TEN_INFO[s];
+    return w.length
+      ? `<button class="tro-cell" data-act="cpn-show" data-k="${esc(w[w.length - 1].k)}" aria-label="${esc(cname)}"><img class="cpn-img" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small class="tro-max">${w.length > 1 ? "× " + w.length + " · " : ""}${esc(w.map(r => r.nom).join(", "))}</small></button>`
+      : `<div class="tro-cell lock"><img class="cpn-img lock" data-coupe="${s}" alt=""><b>${esc(cname)}</b><small>${esc(roi)}</small></div>`;
+  });
+  return `<h4 class="sub">Coupes des Ténèbres <span class="muted small">${won.length}</span></h4><div class="cp-grid">${cells.join("")}</div>`;
+}
+let cpnBusy = false;
+async function coupeNoireThumbs() {
+  const imgs = [...document.querySelectorAll("img.cpn-img:not([src])")]; if (!imgs.length || cpnBusy) return;
+  const fill = () => document.querySelectorAll("img.cpn-img:not([src])").forEach(i => { const u = CPN_THUMB[i.dataset.coupe]; if (u) i.src = u; });
+  COUPE_ORDRE.forEach(s => { if (!CPN_THUMB[s]) try { const u = localStorage.getItem(LS + "-coupe-ten-" + s); if (u) CPN_THUMB[s] = u; } catch (e) {} });
+  fill();
+  const need = [...new Set([...document.querySelectorAll("img.cpn-img:not([src])")].map(i => i.dataset.coupe))]; if (!need.length) return;
+  while (cpBusy) await new Promise(r => setTimeout(r, 200));
+  cpnBusy = true;
+  try {
+    const L = await CoupeNoire3D.load();
+    for (const s of need) {
+      await new Promise(r => setTimeout(r, 30));
+      const cv = document.createElement("canvas"); cv.style.cssText = "position:fixed;left:-9999px;top:0;width:240px;height:300px"; document.body.appendChild(cv);
+      try {
+        const st = L.makeStage(cv, L.idx(s), { startRot: .5, parts: .5, pr: 1.5, label: TEN_INFO[s][2] });
+        st.frame(performance.now()); st.frame(performance.now() + 16);
+        CPN_THUMB[s] = cv.toDataURL("image/jpeg", .86); st.dispose();
+        try { localStorage.setItem(LS + "-coupe-ten-" + s, CPN_THUMB[s]); } catch (e) {}
+      } catch (e) {}
+      cv.remove(); fill();
+    }
+  } catch (e) {}
+  cpnBusy = false;
+}
+function coupeNoireAction(act, el) {
+  if (act === "cpn-show") { const r = state.records["saison-" + el.dataset.k]; if (r) coupeNoireReveal({ s: coupeSaison(r.k), nom: r.nom, who: r.ten || [], why: coupeNoireWhy(r) }); }
 }
 
 /* ---------- C'est de gauche ou c'est de droite : un joueur désigné, l'appli connaît la réponse ---------- */
@@ -8905,6 +9882,7 @@ function nextReveal() {
   const t = revealQueue.shift(); if (!t) { revealing = false; return; }
   if (t.tro) { revealing = true; troReveal(t.tro, nextReveal); return; }
   if (t.coupe) { revealing = true; coupeReveal(t.coupe, nextReveal); return; }
+  if (t.coupeNoire) { revealing = true; coupeNoireReveal(t.coupeNoire, nextReveal); return; }
   if (t.seal) { revealing = true; try { t.seal(nextReveal); } catch (e) { nextReveal(); } return; } // le sceau du retour de soirée : il tient la file jusqu'au toucher
   if (t.fin) { revealing = true; try { t.fin(); } catch (e) {} nextReveal(); return; } // la suite, une fois les annonces passées
   revealing = true;
@@ -8965,6 +9943,7 @@ document.addEventListener("click", e => {
   if (act.startsWith("gd-")) { gdAction(act, el); return; }
   if (act.startsWith("px-")) { pxAction(act, el); return; }
   if (act.startsWith("tro-")) { troAction(act, el); return; }
+  if (act === "cpn-show") { coupeNoireAction(act, el); return; }
   if (act.startsWith("cp-")) { coupeAction(act, el); return; }
   if (act.startsWith("sa-")) { saAction(act, el); return; }
   if (act === "sheet-close" && el.classList.contains("sheet-bg") && e.target !== el) return;
