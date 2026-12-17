@@ -6042,7 +6042,8 @@ function pxSheet(sh) {
     return box("Mon QR joueur", `<h3>Mon QR joueur</h3><p class="px-who-n">${esc(o ? state.players[o.pid].name : "")}</p>
       <div class="px-qr">${sh.svg || `<div class="empty">Le sceau se grave…</div>`}</div>
       <p class="muted small center">En début de soirée, montre ce QR au maître du jeu : il le scanne depuis l'appli, et à la fin tes scores arrivent tout seuls dans tes stats et tes cercles.</p>
-      <button class="btn block" data-act="px-scan">📷 Scanner un QR</button>${close}`);
+      <button class="btn block" data-act="px-scan">📷 Scanner un QR</button>
+      <details class="px-old"><summary class="linkbtn">Ce n'est pas ton bon profil ?</summary><p class="small">Colle ici ton lien joueur (celui où sont tes soirées).</p><form class="px-code"><input placeholder="Colle ton lien" autocomplete="off" aria-label="Ton lien joueur"><button class="btn" type="submit">OK</button></form></details>${close}`);
   }
   if (sh.step === "px-soiree") {
     return box("Récupérer la soirée", `<h3>Chacun récupère la soirée</h3>
