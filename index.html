@@ -31,7 +31,8 @@ body .q{width:38px;height:38px;font-size:.95rem}</style>
   --fg: #ece0cf;
   --muted: #a08878;
   --lumiere: #ecb35c;   /* la flamme de bougie : points, victoires */
-  --tenebres: #d23a3a;  /* la cire / le sang : gamelles, culs secs */
+  --tenebres: #e4504d;  /* la cire / le sang : gamelles, culs secs (texte lisible : contraste 4,5 sur tous les fonds) */
+  --tenebres-fond: #b8252a; /* fond rouge sous du texte clair */
   --on-accent: #1a0e06;
   --wax: radial-gradient(circle at 35% 30%, #e0484a, #a3161b 58%, #6e0c10 100%);
   --wax-edge: #5a0a0d;
@@ -139,7 +140,7 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 10px; font-family: var(--font-ui); font-weight: 600; font-size: 1rem; letter-spacing: .04em; min-height: 44px; }
 .seg button.on.l { background: var(--lumiere); color: var(--on-accent); }
-.seg button.on.t { background: var(--tenebres); color: var(--fg); }
+.seg button.on.t { background: var(--tenebres-fond); color: var(--fg); }
 
 /* Jeux */
 .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px; }
@@ -291,7 +292,7 @@ html, body { max-width: 100%; } .app { min-width: 0; overflow-wrap: anywhere; }
 .mlist { display: flex; flex-direction: column; gap: 8px; }
 .mrow { display: flex; gap: 6px; } .mrow input { flex: 1; min-width: 0; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .mrow .btn { padding-left: 12px; padding-right: 12px; }
-.btn.danger { background: var(--tenebres); color: #fff; border-color: var(--tenebres); }
+.btn.danger { background: var(--tenebres-fond); color: #fff; border-color: var(--tenebres-fond); }
 .board li.tap { cursor: pointer; } .board .chev { color: var(--muted); font-weight: 400; }
 .sheet .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sheet .stat div { min-width: 0; padding: 10px; } .sheet .stat b { font-size: 1.5rem; }
@@ -3337,6 +3338,7 @@ async function pfResume() {
   const me = pfMoi(); if (!me) return;
   const r = { n: me.name, a: pxSummary(me.id), s: typeof saisonSummary === "function" ? saisonSummary(me.id) : null };
   delete r.a.ti;
+  if (pfAccord() !== "oui") return; // pas d'accord : le résumé reste sur ce téléphone
   const j = JSON.stringify(r); if (localStorage.getItem(PF_RES) === j) return;
   await pfProfils().doc(me.gid).set(Object.assign({ t: Date.now() }, r));
   try { localStorage.setItem(PF_RES, j); } catch (e) {}
@@ -3355,6 +3357,7 @@ async function pfCerclesFetch() {
 function pfWaitDb() { return new Promise(ok => { let n = 0; const t = setInterval(() => { if (FB_FS || ++n > 60) { clearInterval(t); ok(!!FB_FS); } }, 250); }); }
 async function pfJoin(id) {
   const me = pfMoi(); if (!me) return;
+  if (pfAccord() !== "oui") return pfAccordAsk(() => pfJoin(id));
   ui.sheet = { step: "px-ce-load" }; render();
   try {
     if (!(await pfWaitDb())) throw 0;
@@ -3389,6 +3392,7 @@ async function pfOpen(id) {
 }
 async function pfCreate(n) {
   const me = pfMoi(); if (!me) return;
+  if (pfAccord() !== "oui") return pfAccordAsk(() => pfCreate(n));
   const id = "c" + uid() + uid() + uid();
   ui.sheet = { step: "px-ce-load" }; render();
   try {
@@ -3512,6 +3516,23 @@ function pfRetourAdd(sid, src, quand) {
   if (Date.now() - new Date(quand || 0) > 7 * 864e5) { pfRetSave(r); return; }
   r.p = r.p.filter(x => state.soirees[x]).concat(sid); pfRetSave(r);
 }
+/* ---------- Accord pour les stats en ligne (RGPD) : demandé une fois au joueur qui a son profil sur ce téléphone ---------- */
+const PF_ACCORD = LS + "-accord"; // "oui" | "non" | absent (pas encore demandé)
+const pfAccord = () => { try { return localStorage.getItem(PF_ACCORD); } catch (e) { return null; } };
+function pfAccordAsk(next) { ui.sheet = { step: "px-accord", next }; render(); }
+function pfAccordCheck() {
+  if (pfAccord() || !pxOwner() || ui.sheet || ui.partieId || ui.endSoiree || revealing || document.querySelector(".intro, .tro-rv, .reveal, .ret-seal, .cp-rv")) return;
+  pfAccordAsk(null);
+}
+function pfAccordHTML(sh, box) {
+  return box("Tes stats en ligne", `<h3>Tes stats en ligne</h3>
+    <p class="small">Pour que tes amis voient tes scores dans vos cercles, et que tes soirées te suivent d'un téléphone à l'autre, ton nom et tes stats de jeu (points, gorgées, culs secs, titres, trophées) sont enregistrés en ligne, dans l'Union européenne.</p>
+    <p class="muted small">Tu peux changer d'avis et tout effacer quand tu veux, depuis ta fiche. Rien n'est vendu ni montré à des inconnus. <a href="confidentialite.html" target="_blank" rel="noopener">Tes données</a></p>
+    <button class="btn primary block" data-act="px-accord-oui">J'accepte</button>
+    <button class="btn ghost block" data-act="px-accord-non">Non, garder mes stats sur ce téléphone</button>`);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pfAccordCheck, 3000); });
+setTimeout(pfAccordCheck, 3500);
 function pfRetourCheck() {
   const r = pfRetGet(); r.p = r.p.filter(x => state.soirees[x]);
   if (!r.p.length) { pfRetSave(r); return; }
@@ -6010,6 +6031,7 @@ function pxSheet(sh) {
   const close = `<button class="btn ghost block" data-act="sheet-close">Fermer</button>`;
   if (sh.step.startsWith("px-ce-") && typeof pfSheet === "function") return pfSheet(sh, box, close);
   if (sh.step === "px-retour" && typeof pfRetourHTML === "function") return pfRetourHTML(sh, box, close);
+  if (sh.step === "px-accord" && typeof pfAccordHTML === "function") return pfAccordHTML(sh, box);
   if (sh.step === "px-who") {
     const all = Object.values(state.players).filter(p => !p.hidden).sort((a, b) => a.name.localeCompare(b.name));
     return box("Qui es-tu ?", `<h3>Qui es-tu ?</h3><p class="muted small">Ce téléphone est à toi : choisis ton nom, ou écris-le.</p>
@@ -6227,6 +6249,8 @@ function pxAction(act, el) {
   if (act.startsWith("px-ce-") && typeof pfAction === "function") return pfAction(act, el);
   switch (act) {
     case "px-mine": pxShowMine(); return;
+    case "px-accord-oui": case "px-accord-non": { const next = ui.sheet && ui.sheet.next; try { localStorage.setItem(PF_ACCORD, act === "px-accord-oui" ? "oui" : "non"); } catch (e) {}
+      ui.sheet = null; render(); if (act === "px-accord-oui") { if (next) next(); else if (typeof pfSync === "function") pfSync(0); } return; }
     case "px-me": pxMakeMe(el.dataset.id);
       if (ui.sheet && ui.sheet.step === "px-ce-join" && typeof pfJoin === "function") pfJoin(ui.sheet.id);
       else if (ui.sheet && ui.sheet.step === "px-who") pxShowMine();
