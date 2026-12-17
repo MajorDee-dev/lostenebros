@@ -4,7 +4,7 @@
    - Le SDK Firebase (gstatic) : cache d'abord. Polices et three.js sont servis par le site lui-même (fonts/, lib/).
    - Jamais la base Firestore elle-même (firestore.googleapis.com) : le SDK gère ses écritures en attente.
    Changer VERSION à chaque déploiement qui modifie ce fichier : les anciens caches sont effacés. */
-const VERSION = "lt-2026-12-17-q400";
+const VERSION = "lt-2026-12-17-alea1";
 const APP = VERSION + "-app";
 const LIBS = "lt-libs-1"; // URLs versionnées (firebasejs/10.12.2, three r128…) : gardées d'une version à l'autre
 const CORE = ["./", "index.html", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png", "icon-192.png", "fonts/fonts.css",

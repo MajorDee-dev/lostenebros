@@ -4762,13 +4762,12 @@ function pickFresh(key, total, n, lsKey) {
   let seen = rec && Array.isArray(rec.ids) ? rec.ids.slice() : [];
   if (!rec) { try { seen = JSON.parse(localStorage.getItem(lsKey) || "[]"); } catch (e) {} }
   seen = seen.filter(i => i < total);
-  const seenSet = new Set(seen);
-  const fresh = shuffled(total).filter(i => !seenSet.has(i));
-  const out = fresh.slice(0, n);
+  // tirage au hasard dans toute la banque (anciennes et nouvelles mélangées), sauf la moitié sortie le plus récemment
+  const recent = new Set(seen.slice(-Math.floor(total / 2)));
+  const out = shuffled(total).filter(i => !recent.has(i)).slice(0, n);
   if (out.length < n) {
-    // banque épuisée : on reprend au hasard parmi la moitié la plus ancienne (jamais les dernières sorties, jamais le même ordre)
-    const old = seen.filter(i => !out.includes(i)).slice(0, Math.max(n - out.length, Math.ceil(seen.length / 2)));
-    const mix = shuffled(old.length).map(k => old[k]);
+    const rest = [...recent].filter(i => !out.includes(i));
+    const mix = shuffled(rest.length).map(k => rest[k]);
     out.push(...mix.slice(0, n - out.length));
   }
   for (let k = out.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [out[k], out[j]] = [out[j], out[k]]; }
