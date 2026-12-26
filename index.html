@@ -5038,9 +5038,11 @@ function duelMore(c) {
   c.qs = c.qs.concat(more);
 }
 // thèmes de la finale : ceux pas joués depuis le plus longtemps d'abord
+// thèmes retirés du tirage (les questions restent dans DUEL pour garder les numéros de l'historique vu-du)
+const DUEL_OFF = ["Espace & astronomie"]; // retiré le 26/12/2026 : trop difficile (Clément)
 function duelThemes(n) {
   // thèmes tirés complètement au hasard parmi tous les thèmes (15/12/2026, choix de Clément)
-  const all = [...new Set(DUEL.map(q => q[0]))];
+  const all = [...new Set(DUEL.map(q => q[0]))].filter(t => !DUEL_OFF.includes(t));
   return shuf(all).slice(0, n);
 }
 function duelSeen(ids) {
