@@ -5039,11 +5039,18 @@ function duelMore(c) {
 }
 // thèmes de la finale : ceux pas joués depuis le plus longtemps d'abord
 // thèmes retirés du tirage (les questions restent dans DUEL pour garder les numéros de l'historique vu-du)
-const DUEL_OFF = ["Espace & astronomie"]; // retiré le 26/12/2026 : trop difficile (Clément)
+const DUEL_OFF = ["Espace & astronomie"];
+const DUEL_GAP = 15; // nombre de derniers thèmes sortis qui ne peuvent pas ressortir // retiré le 26/12/2026 : trop difficile (Clément)
 function duelThemes(n) {
-  // thèmes tirés complètement au hasard parmi tous les thèmes (15/12/2026, choix de Clément)
+  // au hasard, mais un thème sorti ne revient pas avant que DUEL_GAP autres thèmes soient passés (27/12/2026, choix de Clément)
   const all = [...new Set(DUEL.map(q => q[0]))].filter(t => !DUEL_OFF.includes(t));
-  return shuf(all).slice(0, n);
+  const rec = state.records["vu-dth"]; const hist = (rec && Array.isArray(rec.ids) ? rec.ids : []).filter(t => all.includes(t));
+  const recent = hist.slice(-Math.min(DUEL_GAP, all.length - n));
+  let out = shuf(all.filter(t => !recent.includes(t))).slice(0, n);
+  if (out.length < n) out = out.concat(recent.filter(t => !out.includes(t)).slice(0, n - out.length)); // les plus anciens d'abord
+  state.records["vu-dth"] = { ids: hist.filter(t => !out.includes(t)).concat(out).slice(-all.length) }; saveLocal();
+  mark("records", "vu-dth", "put");
+  return shuf(out);
 }
 function duelSeen(ids) {
   ids = [...new Set(ids)];
