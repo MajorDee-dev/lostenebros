@@ -5927,8 +5927,7 @@ function ritAction(act, el) {
         announce({ k: "lum", e: "🏆", t: "Les Élus", who: w.ids, why: `${w.name} remporte le Rituel, ${fp(r.scores[d.win])} à ${fp(r.scores[d.lose])}`, live: true });
         announce({ k: "ten", e: "🤡", t: "Le Nom de la honte", who: r.shame, why: "Les vaincus portent ce nom jusqu'à la fin de la soirée", live: true });
       }
-      const best = Math.max(0, ...Object.values(r.duelWins));
-      if (best > 0) { const ch = Object.keys(r.duelWins).filter(id => r.duelWins[id] === best); if (ch.length === 1) { r.champion = ch[0]; announce({ k: "lum", e: "⚔️", t: "Le Champion", who: ch, why: `${best} duel${best > 1 ? "s" : ""} gagné${best > 1 ? "s" : ""} pendant le Rituel`, live: true }); } }
+      { const ch = Object.keys(r.duelWins).filter(id => r.duelWins[id] > 0); if (ch.length) { r.champion = ch[0]; r.champions = ch; announce({ k: "lum", e: "⚔️", t: "Le Champion", who: ch, why: ch.length > 1 ? "Chacun a remporté son duel pendant le Rituel" : "A remporté son duel pendant le Rituel", live: true }); } } // tout vainqueur d'un duel est Champion (Clément, 29/12/2026)
       r.win = d.tie ? null : d.win; r.phase = "end";
       setTimeout(() => checkLiveTitles(p.soireeId), 600);
       break;
