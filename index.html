@@ -5451,7 +5451,7 @@ function ritDistribView(r) {
     <div class="players">${r.teams[d.lose].ids.map(id => `<button class="p" data-act="rit-give" data-id="${id}"><span class="n">${esc(name(id))}</span><span class="c">${d.give[id] || 0} <small>gorg.</small></span></button>`).join("")}</div>
     <p class="kick">${left > 0 ? `Encore ${left} à distribuer` : "Tout est distribué"}</p>
     <div class="row"><button class="btn" data-act="rit-give-undo">Annuler une gorgée</button></div>
-    <button class="btn primary block big" data-act="rit-dist-ok">Valider la distribution</button>`;
+    <button class="btn primary block big" data-act="rit-dist-ok" ${left > 0 ? "disabled" : ""}>${left > 0 ? `Distribue encore ${left} gorgée${left > 1 ? "s" : ""}` : "Valider la distribution"}</button>`;
 }
 function ritEndView(r) {
   const order = ritRank(r);
@@ -5909,7 +5909,7 @@ function ritAction(act, el) {
     case "rit-give": { const d = r.dist; const left = d.total - Object.values(d.give).reduce((a, b) => a + b, 0); if (left <= 0) { toast("Tout est distribué."); return; } d.give[el.dataset.id] = (d.give[el.dataset.id] || 0) + 1; d.log = (d.log || []).concat(el.dataset.id); play("tick"); break; }
     case "rit-give-undo": { const d = r.dist; const id = (d.log || []).pop(); if (id) d.give[id]--; break; }
     case "rit-dist-ok": {
-      const d = r.dist; const s = clone(state.soirees[p.soireeId]);
+      const d = r.dist; if (!d.tie && d.total - Object.values(d.give).reduce((a, b) => a + b, 0) > 0) return; /* toutes les gorgées doivent être données (29/12/2026) */ const s = clone(state.soirees[p.soireeId]);
       if (d.tie) ritSips(p, p.players, 2);
       else {
         Object.entries(d.give).forEach(([id, n]) => { if (n > 0) ritSips(p, [id], n); });
@@ -10004,7 +10004,7 @@ function checkLiveTitles(sid) {
    Juste après un tap (ou un « Ajouter »), on ignore un tap sur un AUTRE bouton, et le même tap répété
    sur les boutons qui ne se tapent qu'une fois (annuler, confirmer, lancer…). Les compteurs restent rapides. */
 const GHOST_MS = 350;
-const GHOST_ONCE = /^(undo|del-player|end|end-yes|end-ok|cancel|cancel-yes|close|close-yes|confirm-no|new-soiree|pl-ok|start|open|back|again|again-edit|mini-again|mini-end|edit-players|manage|rename|type|pile-ok|px-import|px-ce-del|px-scan|px-soiree|recap|rit-next|rit-go|rit-play|rit-quit|rit-end|rit-dist-ok|rit-duel-go|rit-duel-next|rit-duel-mode|rit-fch-ok|rit-bg-start|rit-bg|rit-rope|rit-bet-ok|rit-flip|rit-pacte|rit-maudit)$|mini-pause|partie-fix|partie-del|-undo$|-yes$|-close$|-new$|-next$|-show$|-skip$|-go$|-end$/;
+const GHOST_ONCE = /^(undo|del-player|end|end-yes|end-ok|cancel|cancel-yes|close|close-yes|confirm-no|new-soiree|pl-ok|start|open|back|again|again-edit|mini-again|mini-end|edit-players|manage|rename|type|pile-ok|px-import|px-ce-del|px-scan|px-soiree|recap|rit-next|rit-go|rit-play|rit-quit|rit-end|rit-dist-ok|rit-duel-go|rit-duel-next|rit-duel-mode|rit-fch-ok|rit-bg-start|rit-bg|rit-rope|rit-bet-ok|rit-flip|rit-pacte|rit-maudit|rit-sept|rit-fam-x|rit-pfc|rit-ench-plus)$|mini-pause|partie-fix|partie-del|-undo$|-yes$|-close$|-new$|-next$|-show$|-skip$|-go$|-end$/;
 let ghostLast = { t: -1e9, act: "" };
 document.addEventListener("submit", () => { ghostLast = { t: performance.now(), act: "submit" }; }, true);
 document.addEventListener("click", e => {
